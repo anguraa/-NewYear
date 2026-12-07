@@ -118,42 +118,46 @@ export const CozyRoom: React.FC = () => {
         <meshStandardMaterial map={rugMap} roughness={0.95} metalness={0.0} />
       </mesh>
 
-      {/* Fully Enclosed Architectural Room Walls (Warm Modern Charcoal-Taupe Plaster) */}
-      <mesh position={[0, 4.6, -4.3]} receiveShadow>
-        <boxGeometry args={[20, 9.2, 0.24]} />
-        <meshStandardMaterial color="#2b2522" roughness={0.86} />
+      {/* Single-Sided Inward-Facing Architectural Room Walls (Backface-culled from outside -> NEVER blocks the tree on 360° orbit!) */}
+      {/* Back wall (faces +Z into room) */}
+      <mesh position={[0, 4.6, -5.6]} receiveShadow>
+        <planeGeometry args={[20, 9.2]} />
+        <meshStandardMaterial color="#2b2522" roughness={0.86} side={THREE.FrontSide} />
       </mesh>
-      <mesh position={[0, 4.6, 11.5]} receiveShadow>
-        <boxGeometry args={[20, 9.2, 0.24]} />
-        <meshStandardMaterial color="#25201d" roughness={0.88} />
+      {/* Front wall (faces -Z into room) */}
+      <mesh position={[0, 4.6, 11.8]} rotation={[0, Math.PI, 0]} receiveShadow>
+        <planeGeometry args={[20, 9.2]} />
+        <meshStandardMaterial color="#25201d" roughness={0.88} side={THREE.FrontSide} />
       </mesh>
-      <mesh position={[-8.8, 4.6, 3.6]} receiveShadow>
-        <boxGeometry args={[0.24, 9.2, 16.5]} />
-        <meshStandardMaterial color="#26211e" roughness={0.88} />
+      {/* Left wall (faces +X into room) */}
+      <mesh position={[-9.2, 4.6, 3.1]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[18, 9.2]} />
+        <meshStandardMaterial color="#26211e" roughness={0.88} side={THREE.FrontSide} />
       </mesh>
-      <mesh position={[8.8, 4.6, 3.6]} receiveShadow>
-        <boxGeometry args={[0.24, 9.2, 16.5]} />
-        <meshStandardMaterial color="#26211e" roughness={0.88} />
+      {/* Right wall (faces -X into room) */}
+      <mesh position={[9.2, 4.6, 3.1]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[18, 9.2]} />
+        <meshStandardMaterial color="#26211e" roughness={0.88} side={THREE.FrontSide} />
       </mesh>
-      {/* Ceiling */}
-      <mesh position={[0, 9.1, 3.6]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[20, 17]} />
-        <meshStandardMaterial color="#221d1b" roughness={0.92} />
+      {/* Ceiling (faces -Y into room) */}
+      <mesh position={[0, 9.1, 3.1]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[20, 18.5]} />
+        <meshStandardMaterial color="#221d1b" roughness={0.92} side={THREE.FrontSide} />
       </mesh>
 
       {/* Clean Architectural Baseboard & Chair-Rail Molding */}
-      <mesh position={[0, 0.14, -4.16]}>
-        <boxGeometry args={[17.6, 0.28, 0.06]} />
+      <mesh position={[0, 0.14, -5.54]}>
+        <boxGeometry args={[18.4, 0.28, 0.06]} />
         <meshStandardMaterial color="#352e2a" roughness={0.62} />
       </mesh>
-      <mesh position={[0, 1.35, -4.16]}>
-        <boxGeometry args={[17.6, 0.055, 0.05]} />
+      <mesh position={[0, 1.35, -5.54]}>
+        <boxGeometry args={[18.4, 0.055, 0.05]} />
         <meshStandardMaterial color="#352e2a" roughness={0.62} />
       </mesh>
 
       {/* Subtle Architectural Wall Paneling Frames on Back Wall */}
       {[-6.2, -0.1, 6.4].map((px, i) => (
-        <group key={i} position={[px, 3.5, -4.16]}>
+        <group key={i} position={[px, 3.5, -5.54]}>
           <mesh position={[0, 1.85, 0]}>
             <boxGeometry args={[2.1, 0.04, 0.035]} />
             <meshStandardMaterial color="#362f2b" roughness={0.65} />
@@ -174,7 +178,7 @@ export const CozyRoom: React.FC = () => {
       ))}
 
       {/* Tall Modern Winter Window with Draped Linen Curtains (Right Side) */}
-      <group position={[3.8, 3.25, -4.16]}>
+      <group position={[3.8, 3.25, -5.52]}>
         {/* Deep Twilight Night Sky Backdrop */}
         <mesh position={[0, 0, -0.05]}>
           <planeGeometry args={[2.6, 4.4]} />

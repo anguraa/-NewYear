@@ -111,7 +111,7 @@ export const Fireplace: React.FC = () => {
   });
 
   return (
-    <group position={[-3.35, 0, -3.45]} rotation={[0, 0.24, 0]}>
+    <group position={[-3.35, 0, -4.65]} rotation={[0, 0.24, 0]}>
       {/* Smooth Honed Travertine Hearth Slab */}
       <mesh position={[0, 0.11, 0.24]} receiveShadow>
         <boxGeometry args={[3.15, 0.22, 1.38]} />

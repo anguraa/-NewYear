@@ -75,7 +75,7 @@ export const SnowSystem: React.FC = () => {
   return (
     <group>
       {/* Outdoor Snow Falling Right Beyond the Mullioned Window */}
-      <points position={[3.65, 3.15, -4.22]} geometry={windowSnowGeo} material={windowSnowMat} />
+      <points position={[3.65, 3.15, -5.55]} geometry={windowSnowGeo} material={windowSnowMat} />
 
       {/* Subtle Warm Indoor Floating Dust Motes */}
       <points position={[0, 3.0, 0]} geometry={indoorMotesGeo} material={indoorMotesMat} />

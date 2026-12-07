@@ -53,10 +53,13 @@ export const Experience: React.FC<ExperienceProps> = ({
     };
   }, [isPortrait]);
 
-  // Set initial cozy room + fireplace + tree framing
+  // Set initial cozy room + fireplace + tree framing & soft room boundary
   useEffect(() => {
     if (!controlsRef.current) return;
     const { pos, target } = getHomePose();
+    controlsRef.current.setBoundary(
+      new THREE.Box3(new THREE.Vector3(-6.5, 0.2, -3.2), new THREE.Vector3(6.5, 7.8, 9.5))
+    );
     controlsRef.current.setLookAt(pos[0], pos[1], pos[2], target[0], target[1], target[2], false);
   }, [getHomePose]);
 
