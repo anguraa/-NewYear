@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 
 /**
  * Generates a crisp 1024x1024 warm European oak hardwood floor texture
@@ -91,6 +92,19 @@ function createCreamRugTexture() {
 export const CozyRoom: React.FC = () => {
   const floorMap = useMemo(() => createLuxuryOakFloorTexture(), []);
   const rugMap = useMemo(() => createCreamRugTexture(), []);
+  const steamRefs = useRef<Array<THREE.Mesh | null>>([]);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    steamRefs.current.forEach((m, i) => {
+      if (!m) return;
+      const p = (t * 0.45 + i * 0.33) % 1;
+      m.position.y = 0.72 + p * 0.28;
+      m.position.x = Math.sin(t * 1.8 + i * 2) * 0.025;
+      m.scale.setScalar(0.6 + p * 1.1);
+      (m.material as THREE.MeshBasicMaterial).opacity = Math.sin(p * Math.PI) * 0.28;
+    });
+  });
 
   useEffect(() => {
     return () => {
@@ -223,8 +237,126 @@ export const CozyRoom: React.FC = () => {
           </mesh>
         ))}
 
+        {/* Glowing Winter Moon & Subtle Stars Beyond the Window */}
+        <mesh position={[0.68, 1.38, -0.02]}>
+          <circleGeometry args={[0.22, 24]} />
+          <meshBasicMaterial color="#e6f0ff" toneMapped={false} />
+        </mesh>
+
+        {/* Warm Draping Fairy Lights Along the Top of the Window Frame */}
+        {Array.from({ length: 11 }, (_, idx) => {
+          const x = -1.2 + (idx / 10) * 2.4;
+          const sag = -Math.sin((idx / 10) * Math.PI) * 0.22;
+          return (
+            <mesh key={idx} position={[x, 2.12 + sag, 0.12]}>
+              <sphereGeometry args={[0.024, 8, 8]} />
+              <meshBasicMaterial color="#ffdb90" toneMapped={false} />
+            </mesh>
+          );
+        })}
+
         {/* Cool Blue Winter Moonlight Softly Entering the Room */}
         <pointLight color="#8ab8f0" intensity={4.8} distance={10} decay={1.6} position={[0, 0.4, 1.1]} />
+      </group>
+
+      {/* COZY VELVET ARMCHAIR NEAR THE FIREPLACE (Adds Warm Living-Room Soul!) */}
+      <group position={[-4.25, 0, -0.95]} rotation={[0, 0.72, 0]}>
+        {/* Seat Cushion */}
+        <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.02, 0.26, 0.96]} />
+          <meshStandardMaterial color="#1f4234" roughness={0.86} />
+        </mesh>
+        {/* Backrest */}
+        <mesh position={[0, 0.92, -0.38]} rotation={[-0.14, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.02, 0.86, 0.22]} />
+          <meshStandardMaterial color="#1b3a2d" roughness={0.86} />
+        </mesh>
+        {/* Left & Right Armrests */}
+        {[-0.46, 0.46].map((ax, i) => (
+          <mesh key={i} position={[ax, 0.65, 0.02]} castShadow receiveShadow>
+            <boxGeometry args={[0.16, 0.34, 0.92]} />
+            <meshStandardMaterial color="#1b3a2d" roughness={0.86} />
+          </mesh>
+        ))}
+        {/* Cream Knit Throw Pillow */}
+        <mesh position={[0.16, 0.72, -0.18]} rotation={[-0.25, -0.2, 0.14]} castShadow>
+          <boxGeometry args={[0.42, 0.38, 0.15]} />
+          <meshStandardMaterial color="#ebe2d3" roughness={0.94} />
+        </mesh>
+        {/* 4 Tapered Oak Legs */}
+        {[
+          [-0.4, -0.36],
+          [0.4, -0.36],
+          [-0.4, 0.36],
+          [0.4, 0.36],
+        ].map(([lx, lz], i) => (
+          <mesh key={i} position={[lx, 0.16, lz]}>
+            <cylinderGeometry args={[0.032, 0.02, 0.32, 10]} />
+            <meshStandardMaterial color="#422a1b" roughness={0.5} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* SMALL OAK SIDE TABLE WITH STEAMING HOT COCOA MUG */}
+      <group position={[-3.05, 0, 0.05]}>
+        <mesh position={[0, 0.58, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.38, 0.38, 0.045, 28]} />
+          <meshStandardMaterial color="#4a301e" roughness={0.44} />
+        </mesh>
+        <mesh position={[0, 0.29, 0]}>
+          <cylinderGeometry args={[0.045, 0.06, 0.56, 14]} />
+          <meshStandardMaterial color="#3c2618" roughness={0.5} />
+        </mesh>
+        <mesh position={[0, 0.02, 0]}>
+          <cylinderGeometry args={[0.24, 0.26, 0.04, 24]} />
+          <meshStandardMaterial color="#3c2618" roughness={0.5} />
+        </mesh>
+        {/* Ceramic Cocoa Mug */}
+        <mesh position={[0.08, 0.66, 0.04]}>
+          <cylinderGeometry args={[0.055, 0.048, 0.11, 16]} />
+          <meshStandardMaterial color="#e8dfd2" roughness={0.28} />
+        </mesh>
+        <mesh position={[0.08, 0.705, 0.04]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.048, 16]} />
+          <meshStandardMaterial color="#452414" roughness={0.2} />
+        </mesh>
+        {/* Animated Rising Hot Cocoa Steam */}
+        {[0, 1, 2].map((i) => (
+          <mesh
+            key={i}
+            ref={(el) => {
+              steamRefs.current[i] = el;
+            }}
+            position={[0.08, 0.76, 0.04]}
+          >
+            <sphereGeometry args={[0.032, 8, 8]} />
+            <meshBasicMaterial color="#fff8ee" transparent opacity={0.22} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* WARM ARCHITECTURAL BRASS & LINEN FLOOR LAMP (Right Corner Glow!) */}
+      <group position={[5.35, 0, -3.1]}>
+        <mesh position={[0, 0.025, 0]}>
+          <cylinderGeometry args={[0.26, 0.28, 0.05, 24]} />
+          <meshStandardMaterial color="#d4b062" roughness={0.26} metalness={0.9} />
+        </mesh>
+        <mesh position={[0, 1.38, 0]}>
+          <cylinderGeometry args={[0.022, 0.026, 2.7, 12]} />
+          <meshStandardMaterial color="#d4b062" roughness={0.26} metalness={0.9} />
+        </mesh>
+        {/* Glowing Warm Linen Lampshade */}
+        <mesh position={[0, 2.65, 0]}>
+          <cylinderGeometry args={[0.24, 0.36, 0.46, 28, 1, true]} />
+          <meshStandardMaterial
+            color="#fff1d8"
+            emissive="#ffbc66"
+            emissiveIntensity={0.85}
+            roughness={0.85}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+        <pointLight position={[0, 2.55, 0]} color="#ffc878" intensity={6.5} distance={9.5} decay={1.6} />
       </group>
     </group>
   );

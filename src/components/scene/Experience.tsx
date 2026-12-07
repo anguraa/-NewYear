@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { CameraControls, Environment, Lightformer } from '@react-three/drei';
-import { Bloom, EffectComposer } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import { PhotoOrnamentData } from '../../data/ornamentConfig';
 import { PhotorealTree } from './PhotorealTree';
 import { PhotoOrnaments } from './PhotoOrnaments';
 import { CozyRoom } from './CozyRoom';
 import { Fireplace } from './Fireplace';
 import { SnowSystem } from './SnowSystem';
+import { HolidayTrain } from './HolidayTrain';
 
 interface ExperienceProps {
   isMobile: boolean;
@@ -220,6 +221,7 @@ export const Experience: React.FC<ExperienceProps> = ({
         <CozyRoom />
         <Fireplace />
         <PhotorealTree isMobile={isMobile} shakeSignal={shakeSignal} onTreeShake={onTreeShake} />
+        <HolidayTrain />
         <PhotoOrnaments
           ornaments={ornaments}
           selectedId={selectedOrnament?.id ?? null}
@@ -235,9 +237,10 @@ export const Experience: React.FC<ExperienceProps> = ({
         <SnowSystem />
       </group>
 
-      {/* Selective Post-Processing Bloom with Hardware WebGL2 MSAA 4x (Zero Jagged Pixel Edges!) */}
+      {/* Selective Post-Processing Bloom + Cinematic 35mm Warm Vignette with MSAA 4x */}
       <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur luminanceThreshold={1.08} intensity={0.42} />
+        <Bloom mipmapBlur luminanceThreshold={1.06} intensity={0.46} />
+        <Vignette eskil={false} offset={0.22} darkness={0.44} />
       </EffectComposer>
     </>
   );

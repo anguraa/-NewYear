@@ -229,6 +229,40 @@ export const Fireplace: React.FC = () => {
         </group>
       ))}
 
+      {/* Antique Gold-Framed Round Mirror Hanging Above the Oak Mantel */}
+      <group position={[0, 4.12, 0.51]}>
+        <mesh>
+          <torusGeometry args={[0.72, 0.045, 14, 48]} />
+          <meshStandardMaterial color="#dfb968" roughness={0.24} metalness={0.94} />
+        </mesh>
+        <mesh position={[0, 0, -0.01]}>
+          <circleGeometry args={[0.7, 48]} />
+          <meshStandardMaterial color="#3c342e" roughness={0.06} metalness={0.96} envMapIntensity={1.6} />
+        </mesh>
+      </group>
+
+      {/* Lush Evergreen Pine Garland & Warm Fairy Lights Draped Across the Mantel */}
+      <group position={[0, 2.58, 0.68]}>
+        {Array.from({ length: 15 }, (_, idx) => {
+          const x = -1.42 + (idx / 14) * 2.84;
+          const sag = -Math.sin((idx / 14) * Math.PI) * 0.06;
+          return (
+            <group key={idx} position={[x, sag, 0]}>
+              <mesh rotation={[0.2, idx * 0.7, 0.3]}>
+                <dodecahedronGeometry args={[0.11, 0]} />
+                <meshStandardMaterial color={idx % 2 === 0 ? '#184729' : '#225934'} roughness={0.82} />
+              </mesh>
+              {idx % 2 === 0 && (
+                <mesh position={[0, 0.04, 0.09]}>
+                  <sphereGeometry args={[0.022, 8, 8]} />
+                  <meshBasicMaterial color="#ffda8c" toneMapped={false} />
+                </mesh>
+              )}
+            </group>
+          );
+        })}
+      </group>
+
       {/* Cozy Cream & Burgundy Knit Stockings */}
       {['#8c1d28', '#ebe2d4', '#1d4734'].map((col, idx) => (
         <group key={idx} position={[-0.52 + idx * 0.52, 2.34, 0.72]}>
