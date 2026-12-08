@@ -49,6 +49,23 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
   const [musicVol, setMusicVol] = useState(Math.round(audioEngine.musicVolume * 100));
   const [trainVol, setTrainVol] = useState(Math.round(audioEngine.trainVolume * 100));
   const [showAudioMixer, setShowAudioMixer] = useState(false);
+  const [showWelcomeIntro, setShowWelcomeIntro] = useState(() => {
+    try {
+      return sessionStorage.getItem('qr_holiday_welcome_seen') !== '1';
+    } catch {
+      return true;
+    }
+  });
+
+  const dismissWelcome = () => {
+    setShowWelcomeIntro(false);
+    audioEngine.tryAutoStartAmbience();
+    try {
+      sessionStorage.setItem('qr_holiday_welcome_seen', '1');
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     const unsub = audioEngine.subscribe(() => {
@@ -94,6 +111,44 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
           />
         </div>
       </div>
+
+      {/* Marketing-Polished Welcome Intro Card on Entry (Shown Once Per Session) */}
+      {ready && showWelcomeIntro && !hasOpenedGift && (
+        <div
+          onClick={dismissWelcome}
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#090d0b]/45 backdrop-blur-[3px] px-4 py-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-sm rounded-[1.85rem] border border-[#f0d18c]/40 bg-gradient-to-b from-[#17241d]/95 via-[#101814]/96 to-[#0a100d]/98 p-6 text-center shadow-[0_30px_90px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,240,200,0.16)] space-y-4"
+          >
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/40 bg-[#f0d18c]/15 px-3.5 py-1 text-[11px] font-extrabold text-[#ffe39c] tracking-wide">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>საახალწლო სიურპრიზი გელოდება</span>
+            </div>
+
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#f0d18c]/35 bg-gradient-to-br from-[#f0d18c]/25 to-[#c99b44]/10 text-4xl shadow-[0_0_32px_rgba(240,209,140,0.3)]">
+              🎁
+            </div>
+
+            <h2 className="font-serif-ka text-xl sm:text-2xl font-extrabold leading-snug text-[#fbf4e6]">
+              გახსენი საჩუქარი ნაძვის ხის ქვეშ და მოიგე პრიზი!
+            </h2>
+
+            <p className="text-xs sm:text-sm leading-relaxed text-[#e6d9c3]/85">
+              აირჩიე ნებისმიერი საჩუქრის ყუთი ჩვენი 3D ნაძვის ხის ძირას, გამოსცადე საახალწლო იღბალი და წაიღე რეალური პრიზი ადგილზევე ✨
+            </p>
+
+            <button
+              type="button"
+              onClick={dismissWelcome}
+              className="w-full rounded-full bg-gradient-to-r from-[#f0d18c] via-[#ffe6a3] to-[#c99b44] py-3.5 text-sm font-extrabold text-[#18100d] shadow-[0_12px_34px_rgba(240,209,140,0.45)] transition hover:brightness-105 active:scale-95 cursor-pointer"
+            >
+              🎁 საჩუქრის არჩევა
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Top Bar — 2-Row Centered Stack on Mobile (Zero Clipping on 360px/375px/390px!), Classic Single Row on Desktop */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-2 px-3 sm:px-4 pt-[max(0.6rem,env(safe-area-inset-top))]">

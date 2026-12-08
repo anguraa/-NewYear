@@ -40,13 +40,25 @@ type FlowStep =
   | 'emerge'
   | 'details';
 
-function triggerHaptic(pattern: number | number[]) {
+/**
+ * Cross-platform tactile haptics:
+ * - Android: synchronous navigator.vibrate()
+ * - iPhone (iOS 17.4+ Safari): native Taptic Engine click via hidden <input type="checkbox" switch />
+ */
+function triggerHaptic(pattern: number | number[], iosSwitchLabel?: HTMLLabelElement | null) {
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(pattern);
     }
   } catch {
-    // Ignore on browsers without vibration API
+    // Ignore on browsers without Vibration API
+  }
+  try {
+    if (iosSwitchLabel) {
+      iosSwitchLabel.click();
+    }
+  } catch {
+    // Ignore if unavailable
   }
 }
 
@@ -70,6 +82,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
   const [prankRevealed, setPrankRevealed] = useState(false);
   const [claimDecision, setClaimDecision] = useState<'pending' | 'claimed' | 'declined'>('pending');
   const timersRef = useRef<number[]>([]);
+  const iosHapticLabelRef = useRef<HTMLLabelElement>(null);
 
   const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -116,15 +129,15 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
     audioEngine.playGiftShake(next);
 
     if (next < requiredTaps) {
-      // Escalating pleasant haptic pulse on phone
+      // Escalating pleasant haptic pulse on Android + native iOS Taptic click
       const pattern =
-        next === 1 ? [28] : next === 2 ? [40, 24, 42] : [55, 28, 65];
-      triggerHaptic(pattern);
+        next === 1 ? [55] : next === 2 ? [75, 30, 65] : [95, 30, 95];
+      triggerHaptic(pattern, iosHapticLabelRef.current);
       return;
     }
 
     // Final tap reached! Celebratory haptic burst -> Golden light pours out -> Prize emerges!
-    triggerHaptic([35, 25, 50, 25, 115]);
+    triggerHaptic([60, 30, 90, 30, 150], iosHapticLabelRef.current);
     setStep('opening');
     setChestPhase('open');
     audioEngine.playTreeSpinWhoosh();
@@ -134,7 +147,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
       setOutcome(res);
       if (res.type === 'win') {
         audioEngine.playWinFanfare();
-        triggerHaptic([45, 30, 80]);
+        triggerHaptic([65, 35, 110], iosHapticLabelRef.current);
       } else {
         audioEngine.playPrankChime();
       }
@@ -154,13 +167,31 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
         className="fixed inset-0 z-50 bg-[#070b09]/48 backdrop-blur-[3px] flex items-center justify-center px-3 py-[max(0.75rem,env(safe-area-inset-top))] sm:p-5 overflow-y-auto"
       >
         <motion.div
+          key={tapPulse > 0 && step === 'tap_to_open' ? `shake-${tapPulse}` : 'modal'}
           initial={{ opacity: 0, scale: 0.92, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
+          animate={
+            step === 'tap_to_open' && tapPulse > 0
+              ? { opacity: 1, scale: [1, 1.025, 0.985, 1], x: [0, -5, 5, -3, 0], y: 0 }
+              : { opacity: 1, scale: 1, x: 0, y: 0 }
+          }
           exit={{ opacity: 0, scale: 0.94, y: 14 }}
-          transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+          transition={
+            step === 'tap_to_open' && tapPulse > 0
+              ? { duration: 0.24, ease: 'easeOut' }
+              : { type: 'spring', stiffness: 320, damping: 28 }
+          }
           onClick={(e) => e.stopPropagation()}
           className="relative w-full max-w-md rounded-[1.6rem] sm:rounded-[2.2rem] bg-gradient-to-b from-[#17211c]/92 via-[#101613]/95 to-[#090d0b]/96 border border-[#f0d18c]/30 p-4 sm:p-7 text-center shadow-[0_32px_96px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,240,200,0.14)] max-h-[88dvh] overflow-y-auto overscroll-contain"
         >
+          {/* Hidden native iOS 17.4+ Safari Taptic Engine switch */}
+          <label ref={iosHapticLabelRef} className="sr-only" aria-hidden="true">
+            <input
+              type="checkbox"
+              // @ts-expect-error Safari iOS 17.4+ native haptic switch attribute
+              switch="true"
+              tabIndex={-1}
+            />
+          </label>
           {step !== 'opening' && (
             <button
               onClick={onClose}
@@ -377,27 +408,13 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
               </div>
 
               {step === 'tap_to_open' && (
-                <div className="space-y-3">
-                  <button
-                    type="button"
-                    onClick={handleChestTap}
-                    className="w-full py-3.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 text-[#18100d] font-extrabold text-sm shadow-[0_0_28px_rgba(251,191,36,0.45)] active:scale-95 transition cursor-pointer"
-                  >
-                    👆 შეეხე ყუთს გასახსნელად ({tapCount} / {requiredTaps})
-                  </button>
-                  <div className="flex items-center justify-center gap-2">
-                    {Array.from({ length: requiredTaps }, (_, idx) => (
-                      <span
-                        key={idx}
-                        className={`h-2.5 rounded-full transition-all duration-300 ${
-                          idx < tapCount
-                            ? 'w-7 bg-gradient-to-r from-amber-300 to-yellow-200 shadow-[0_0_12px_rgba(253,224,71,0.85)]'
-                            : 'w-2.5 bg-white/20'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleChestTap}
+                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 text-[#18100d] font-extrabold text-sm shadow-[0_0_28px_rgba(251,191,36,0.45)] active:scale-95 transition cursor-pointer"
+                >
+                  👆 შეეხე ყუთს გასახსნელად ✨
+                </button>
               )}
 
               {step === 'opening' && (
