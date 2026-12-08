@@ -112,15 +112,19 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
         </div>
       </div>
 
-      {/* Marketing-Polished Welcome Intro Card on Entry (Same Emerald Dialog Style) */}
+      {/* Marketing-Polished Welcome Intro Card on Entry (Rich Deep Emerald Dialog Style) */}
       {ready && showWelcomeIntro && !hasOpenedGift && (
         <div
           onClick={dismissWelcome}
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#070b09]/48 backdrop-blur-[3px] px-4 py-6"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#060c09]/55 backdrop-blur-[3px] px-4 py-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-[1.85rem] border border-[#f0d18c]/30 bg-gradient-to-b from-[#17211c]/92 via-[#101613]/95 to-[#090d0b]/96 p-6 text-center shadow-[0_32px_96px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,240,200,0.14)] space-y-4"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(18, 38, 29, 0.96) 0%, rgba(11, 24, 18, 0.97) 55%, rgba(7, 15, 11, 0.98) 100%)',
+            }}
+            className="relative w-full max-w-sm rounded-[1.85rem] border border-[#f0d18c]/40 p-6 text-center shadow-[0_32px_96px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,240,200,0.18)] space-y-4"
           >
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/35 bg-[#f0d18c]/12 px-3.5 py-1 text-[11px] font-extrabold text-[#ffe39c] tracking-wide">
               <Sparkles className="h-3.5 w-3.5" />

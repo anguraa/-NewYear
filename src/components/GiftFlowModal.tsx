@@ -83,6 +83,14 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
   const [claimDecision, setClaimDecision] = useState<'pending' | 'claimed' | 'declined'>('pending');
   const timersRef = useRef<number[]>([]);
   const iosHapticLabelRef = useRef<HTMLLabelElement>(null);
+  const iosHapticInputRef = useRef<HTMLInputElement>(null);
+
+  // Ensure native HTML `switch` boolean attribute is set for iOS 17.4+ Safari Taptic Engine
+  useEffect(() => {
+    if (iosHapticInputRef.current) {
+      iosHapticInputRef.current.setAttribute('switch', '');
+    }
+  }, []);
 
   const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -129,15 +137,15 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
     audioEngine.playGiftShake(next);
 
     if (next < requiredTaps) {
-      // Escalating pleasant haptic pulse on Android + native iOS Taptic click
+      // Strong escalating haptic pulse on Android + native iOS Taptic Engine click
       const pattern =
-        next === 1 ? [55] : next === 2 ? [75, 30, 65] : [95, 30, 95];
+        next === 1 ? [110] : next === 2 ? [140, 35, 140] : [180, 35, 180];
       triggerHaptic(pattern, iosHapticLabelRef.current);
       return;
     }
 
-    // Final tap reached! Celebratory haptic burst -> Golden light pours out -> Prize emerges!
-    triggerHaptic([60, 30, 90, 30, 150], iosHapticLabelRef.current);
+    // Final tap reached! Strong celebratory haptic burst -> Golden light pours out -> Prize emerges!
+    triggerHaptic([120, 40, 160, 40, 260], iosHapticLabelRef.current);
     setStep('opening');
     setChestPhase('open');
     audioEngine.playTreeSpinWhoosh();
@@ -147,7 +155,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
       setOutcome(res);
       if (res.type === 'win') {
         audioEngine.playWinFanfare();
-        triggerHaptic([65, 35, 110], iosHapticLabelRef.current);
+        triggerHaptic([110, 40, 180], iosHapticLabelRef.current);
       } else {
         audioEngine.playPrankChime();
       }
@@ -164,31 +172,40 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={step === 'opening' ? undefined : onClose}
-        className="fixed inset-0 z-50 bg-[#070b09]/48 backdrop-blur-[3px] flex items-center justify-center px-3 py-[max(0.75rem,env(safe-area-inset-top))] sm:p-5 overflow-y-auto"
+        className="fixed inset-0 z-50 bg-[#060c09]/55 backdrop-blur-[3px] flex items-center justify-center px-3 py-[max(0.75rem,env(safe-area-inset-top))] sm:p-5 overflow-y-auto"
       >
         <motion.div
           key={tapPulse > 0 && step === 'tap_to_open' ? `shake-${tapPulse}` : 'modal'}
           initial={{ opacity: 0, scale: 0.92, y: 20 }}
           animate={
             step === 'tap_to_open' && tapPulse > 0
-              ? { opacity: 1, scale: [1, 1.025, 0.985, 1], x: [0, -5, 5, -3, 0], y: 0 }
+              ? { opacity: 1, scale: [1, 1.035, 0.975, 1], x: [0, -8, 8, -5, 4, 0], y: 0 }
               : { opacity: 1, scale: 1, x: 0, y: 0 }
           }
           exit={{ opacity: 0, scale: 0.94, y: 14 }}
           transition={
             step === 'tap_to_open' && tapPulse > 0
-              ? { duration: 0.24, ease: 'easeOut' }
+              ? { duration: 0.28, ease: 'easeOut' }
               : { type: 'spring', stiffness: 320, damping: 28 }
           }
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-md rounded-[1.6rem] sm:rounded-[2.2rem] bg-gradient-to-b from-[#17211c]/92 via-[#101613]/95 to-[#090d0b]/96 border border-[#f0d18c]/30 p-4 sm:p-7 text-center shadow-[0_32px_96px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,240,200,0.14)] max-h-[88dvh] overflow-y-auto overscroll-contain"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(18, 38, 29, 0.96) 0%, rgba(11, 24, 18, 0.97) 55%, rgba(7, 15, 11, 0.98) 100%)',
+          }}
+          className="relative w-full max-w-md rounded-[1.6rem] sm:rounded-[2.2rem] border border-[#f0d18c]/40 p-4 sm:p-7 text-center shadow-[0_32px_96px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,240,200,0.18)] max-h-[88dvh] overflow-y-auto overscroll-contain"
         >
-          {/* Hidden native iOS 17.4+ Safari Taptic Engine switch */}
-          <label ref={iosHapticLabelRef} className="sr-only" aria-hidden="true">
+          {/* Native iOS 17.4+ Safari Taptic Engine switch (must remain laid out with tiny opacity, not sr-only!) */}
+          <label
+            ref={iosHapticLabelRef}
+            htmlFor="ios-haptic-switch"
+            className="pointer-events-none fixed bottom-0 left-0 opacity-[0.01]"
+            aria-hidden="true"
+          >
             <input
+              ref={iosHapticInputRef}
+              id="ios-haptic-switch"
               type="checkbox"
-              // @ts-expect-error Safari iOS 17.4+ native haptic switch attribute
-              switch="true"
               tabIndex={-1}
             />
           </label>
