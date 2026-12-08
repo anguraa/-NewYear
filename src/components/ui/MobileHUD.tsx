@@ -122,9 +122,9 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
             onClick={(e) => e.stopPropagation()}
             style={{
               background:
-                'linear-gradient(180deg, rgba(16, 30, 23, 0.58) 0%, rgba(10, 19, 15, 0.66) 55%, rgba(7, 13, 10, 0.74) 100%)',
+                'linear-gradient(180deg, rgba(16, 13, 11, 0.28) 0%, rgba(12, 10, 9, 0.36) 100%)',
             }}
-            className="relative w-full max-w-sm rounded-[1.85rem] backdrop-blur-md border border-[#f0d18c]/45 p-6 text-center shadow-[0_32px_96px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,244,214,0.22)] space-y-4 [&_h2]:drop-shadow-[0_2px_10px_rgba(0,0,0,0.88)] [&_p]:drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]"
+            className="relative w-full max-w-sm rounded-[1.85rem] backdrop-blur-md border border-[#f0d18c]/45 p-6 text-center shadow-[0_28px_80px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,248,230,0.28)] space-y-4 [&_h2]:text-[#fffdf7] [&_h2]:[text-shadow:0_2px_14px_rgba(0,0,0,0.95),0_1px_3px_rgba(0,0,0,0.95)] [&_p]:text-[#fffaf0] [&_p]:font-medium [&_p]:[text-shadow:0_2px_10px_rgba(0,0,0,0.95),0_1px_2px_rgba(0,0,0,0.9)]"
           >
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/35 bg-[#f0d18c]/12 px-3.5 py-1 text-[11px] font-extrabold text-[#ffe39c] tracking-wide">
               <Sparkles className="h-3.5 w-3.5" />
@@ -143,7 +143,7 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
               აირჩიე სასურველი საჩუქრის ყუთი ჩვენი 3D ნაძვის ხის ძირას, გამოსცადე საახალწლო იღბალი და მოიგე რეალური პრიზი ადგილზევე ✨
             </p>
 
-            <div className="rounded-2xl border border-amber-300/30 bg-amber-400/10 px-3.5 py-2.5 text-[11px] sm:text-xs font-semibold leading-relaxed text-[#fde6a8]">
+            <div className="rounded-2xl border border-amber-300/45 bg-black/40 backdrop-blur-sm px-3.5 py-2.5 text-[11px] sm:text-xs font-semibold leading-relaxed text-[#ffebb3] [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">
               ⚠️ გაითვალისწინეთ: ერთი დასკანერებით მხოლოდ ერთი საჩუქრის ყუთის არჩევისა და გახსნის შესაძლებლობა გაქვთ — აირჩიეთ ყურადღებით!
             </div>
 

@@ -191,9 +191,9 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
           onClick={(e) => e.stopPropagation()}
           style={{
             background:
-              'linear-gradient(180deg, rgba(16, 30, 23, 0.58) 0%, rgba(10, 19, 15, 0.66) 55%, rgba(7, 13, 10, 0.74) 100%)',
+              'linear-gradient(180deg, rgba(16, 13, 11, 0.28) 0%, rgba(12, 10, 9, 0.36) 100%)',
           }}
-          className="relative w-full max-w-md rounded-[1.6rem] sm:rounded-[2.2rem] backdrop-blur-md border border-[#f0d18c]/45 p-4 sm:p-7 text-center shadow-[0_32px_96px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,244,214,0.22)] max-h-[88dvh] overflow-y-auto overscroll-contain [&_h3]:drop-shadow-[0_2px_10px_rgba(0,0,0,0.88)] [&_p]:drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]"
+          className="relative w-full max-w-md rounded-[1.6rem] sm:rounded-[2.2rem] backdrop-blur-md border border-[#f0d18c]/45 p-4 sm:p-7 text-center shadow-[0_28px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,248,230,0.28)] max-h-[88dvh] overflow-y-auto overscroll-contain [&_h3]:text-[#fffdf7] [&_h3]:[text-shadow:0_2px_14px_rgba(0,0,0,0.95),0_1px_3px_rgba(0,0,0,0.95)] [&_p]:text-[#fffaf0] [&_p]:font-medium [&_p]:[text-shadow:0_2px_10px_rgba(0,0,0,0.95),0_1px_2px_rgba(0,0,0,0.9)]"
         >
           {/* Native iOS 17.4+ Safari Taptic Engine switch (must remain laid out with tiny opacity, not sr-only!) */}
           <label
@@ -279,7 +279,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
               <div className="flex gap-3">
                 <button
                   onClick={onClose}
-                  className="flex-1 py-3 rounded-full bg-black/45 hover:bg-black/60 border border-[#f0d18c]/35 text-[#fff6e5] text-sm font-semibold backdrop-blur-sm transition cursor-pointer"
+                  className="flex-1 py-3 rounded-full bg-black/32 hover:bg-black/48 border border-white/35 text-white text-sm font-semibold backdrop-blur-md [text-shadow:0_1px_4px_rgba(0,0,0,0.85)] transition cursor-pointer"
                 >
                   სხვა ყუთი
                 </button>
