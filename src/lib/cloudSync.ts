@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { HolidayAppState } from '../types/holiday';
 
 const CLOUD_URL_KEY = 'qr_holiday_cloud_db_url_v1';
