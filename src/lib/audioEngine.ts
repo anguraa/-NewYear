@@ -509,17 +509,32 @@ class HolidayAudioEngine {
   public playGiftShake(step: number) {
     const ctx = this.ensureContext();
     const now = ctx.currentTime;
+
+    // 1) Tactile low-frequency wooden/sub-bass thump (feels physical on iPhone & Android speakers!)
+    const sub = ctx.createOscillator();
+    const subEnv = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(105 + step * 10, now);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 0.13);
+    subEnv.gain.setValueAtTime(0.55, now);
+    subEnv.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    sub.connect(subEnv);
+    subEnv.connect(this.sfxGain!);
+    sub.start(now);
+    sub.stop(now + 0.16);
+
+    // 2) Rising festive sparkle knock
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(240 + step * 75, now);
-    osc.frequency.exponentialRampToValueAtTime(140, now + 0.12);
-    env.gain.setValueAtTime(0.26, now);
-    env.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.frequency.setValueAtTime(280 + step * 95, now);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.11);
+    env.gain.setValueAtTime(0.28, now);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
     osc.connect(env);
     env.connect(this.sfxGain!);
     osc.start(now);
-    osc.stop(now + 0.16);
+    osc.stop(now + 0.14);
   }
 
   public playWinFanfare() {

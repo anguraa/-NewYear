@@ -191,9 +191,9 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
           onClick={(e) => e.stopPropagation()}
           style={{
             background:
-              'linear-gradient(180deg, rgba(18, 38, 29, 0.96) 0%, rgba(11, 24, 18, 0.97) 55%, rgba(7, 15, 11, 0.98) 100%)',
+              'linear-gradient(180deg, rgba(16, 30, 23, 0.58) 0%, rgba(10, 19, 15, 0.66) 55%, rgba(7, 13, 10, 0.74) 100%)',
           }}
-          className="relative w-full max-w-md rounded-[1.6rem] sm:rounded-[2.2rem] border border-[#f0d18c]/40 p-4 sm:p-7 text-center shadow-[0_32px_96px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,240,200,0.18)] max-h-[88dvh] overflow-y-auto overscroll-contain"
+          className="relative w-full max-w-md rounded-[1.6rem] sm:rounded-[2.2rem] backdrop-blur-md border border-[#f0d18c]/45 p-4 sm:p-7 text-center shadow-[0_32px_96px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,244,214,0.22)] max-h-[88dvh] overflow-y-auto overscroll-contain [&_h3]:drop-shadow-[0_2px_10px_rgba(0,0,0,0.88)] [&_p]:drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]"
         >
           {/* Native iOS 17.4+ Safari Taptic Engine switch (must remain laid out with tiny opacity, not sr-only!) */}
           <label
@@ -268,10 +268,10 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                   <Sparkles className="w-3 h-3" />
                   <span>{gift.label}</span>
                 </span>
-                <h3 className="font-serif-ka text-2xl font-bold text-[#f7f0e2] mt-2.5">
+                <h3 className="font-serif-ka text-2xl font-bold text-[#fff8ea] mt-2.5">
                   საიდუმლო საახალწლო ყუთი
                 </h3>
-                <p className="text-xs text-[#e6d6bc]/65 mt-1">
+                <p className="text-xs sm:text-sm font-medium text-[#f5ebd8] mt-1.5">
                   არავინ იცის რა იმალება შიგნით — გახსენი და გამოსცადე იღბალი!
                 </p>
               </div>
@@ -279,7 +279,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
               <div className="flex gap-3">
                 <button
                   onClick={onClose}
-                  className="flex-1 py-3 rounded-full bg-white/[0.06] hover:bg-white/12 border border-white/10 text-[#f5ead4] text-sm font-medium cursor-pointer"
+                  className="flex-1 py-3 rounded-full bg-black/45 hover:bg-black/60 border border-[#f0d18c]/35 text-[#fff6e5] text-sm font-semibold backdrop-blur-sm transition cursor-pointer"
                 >
                   სხვა ყუთი
                 </button>
@@ -425,13 +425,13 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
               </div>
 
               {step === 'tap_to_open' && (
-                <button
-                  type="button"
+                <label
+                  htmlFor="ios-haptic-switch"
                   onClick={handleChestTap}
-                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 text-[#18100d] font-extrabold text-sm shadow-[0_0_28px_rgba(251,191,36,0.45)] active:scale-95 transition cursor-pointer"
+                  className="block w-full py-3.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 text-[#18100d] font-extrabold text-sm shadow-[0_0_28px_rgba(251,191,36,0.45)] active:scale-95 transition cursor-pointer select-none"
                 >
                   👆 შეეხე ყუთს გასახსნელად ✨
-                </button>
+                </label>
               )}
 
               {step === 'opening' && (

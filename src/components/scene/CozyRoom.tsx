@@ -537,8 +537,8 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
         <pointLight position={[0, -0.4, 0.9]} color="#ffcb7a" intensity={3.2} distance={13} decay={1.7} />
       </group>
 
-      {/* FESTIVE CHRISTMAS WREATH WITH VELVET BOW & FAIRY LIGHTS ABOVE FIREPLACE */}
-      <group position={[-3.22, 3.68, -4.12]} rotation={[0, 0.24, 0]}>
+      {/* FESTIVE CHRISTMAS WREATH WITH VELVET BOW & FAIRY LIGHTS ABOVE FIREPLACE (Clean clearance from chimney) */}
+      <group position={[-3.18, 3.68, -4.06]} rotation={[0, 0.24, 0]}>
         <mesh castShadow>
           <torusGeometry args={[0.56, 0.16, 14, 32]} />
           <meshStandardMaterial color="#164026" roughness={0.82} />
@@ -652,24 +652,89 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
         </group>
       ))}
 
-      {/* FRAMED HOLIDAY PHOTOS (D:\qr\nw tre + D:\qr\yvelaferi) HUNG ACROSS ALL 3 COZY WALLS */}
+      {/* 3 COZY KNIT CHRISTMAS STOCKINGS & GLOWING MANTEL CANDLES ON THE FIREPLACE */}
+      <group position={[-3.35, 0, -4.65]} rotation={[0, 0.24, 0]}>
+        {[
+          { x: -0.92, color: '#a81927' },
+          { x: 0.0, color: '#1b5434' },
+          { x: 0.92, color: '#a81927' },
+        ].map((st, idx) => (
+          <group key={idx} position={[st.x, 2.18, 0.76]}>
+            {/* White faux-fur cuff */}
+            <mesh position={[0, 0.16, 0]}>
+              <boxGeometry args={[0.2, 0.1, 0.12]} />
+              <meshStandardMaterial color="#f5efe2" roughness={0.95} />
+            </mesh>
+            {/* Stocking leg */}
+            <mesh position={[0, -0.04, 0]}>
+              <boxGeometry args={[0.17, 0.34, 0.09]} />
+              <meshStandardMaterial color={st.color} roughness={0.88} />
+            </mesh>
+            {/* Stocking toe */}
+            <mesh position={[0.06, -0.2, 0.02]}>
+              <boxGeometry args={[0.22, 0.13, 0.095]} />
+              <meshStandardMaterial color={st.color} roughness={0.88} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Warm Festive Candles & Mini Pine Sprig on Mantel Top */}
+        {[
+          { x: -1.15, h: 0.28 },
+          { x: -0.96, h: 0.2 },
+          { x: 1.12, h: 0.26 },
+        ].map((c, idx) => (
+          <group key={idx} position={[c.x, 2.57 + c.h / 2, 0.26]}>
+            <mesh>
+              <cylinderGeometry args={[0.042, 0.046, c.h, 12]} />
+              <meshStandardMaterial color="#fbf2dc" roughness={0.42} />
+            </mesh>
+            <mesh position={[0, c.h / 2 + 0.03, 0]}>
+              <sphereGeometry args={[0.022, 8, 8]} />
+              <meshBasicMaterial color="#ffd066" toneMapped={false} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Mini Decorated Tabletop Christmas Tree on Right Side of Hearth */}
+        <group position={[1.25, 0.22, 0.42]}>
+          <mesh position={[0, 0.07, 0]}>
+            <cylinderGeometry args={[0.09, 0.07, 0.14, 12]} />
+            <meshStandardMaterial color="#8f1824" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.32, 0]}>
+            <coneGeometry args={[0.22, 0.46, 12]} />
+            <meshStandardMaterial color="#184a2d" roughness={0.82} />
+          </mesh>
+          <mesh position={[0, 0.56, 0]}>
+            <coneGeometry args={[0.15, 0.34, 12]} />
+            <meshStandardMaterial color="#1e5936" roughness={0.82} />
+          </mesh>
+          <mesh position={[0, 0.76, 0]}>
+            <octahedronGeometry args={[0.055, 0]} />
+            <meshBasicMaterial color="#ffe28a" toneMapped={false} />
+          </mesh>
+        </group>
+      </group>
+
+      {/* FRAMED HOLIDAY PHOTOS (D:\qr\nw tre + D:\qr\yvelaferi) HUNG CLEANLY WITH ZERO OVERLAP */}
       {[
-        // Back wall (around fireplace & window)
-        { id: 'nw-tree', pos: [-0.35, 3.62, -5.5] as [number, number, number], rotY: 0, tex: picTreeTex, src: './assets/room/room-tree.jpeg', title: 'ჩვენი ნაძვის ხე', w: 1.5, h: 1.12 },
-        { id: 'nw-room-1', pos: [1.45, 3.62, -5.5] as [number, number, number], rotY: 0, tex: picRoom1Tex, src: './assets/room/room-1.jpg', title: 'საახალწლო ოთახი #1', w: 1.3, h: 1.0 },
-        { id: 'gal-pic-1', pos: [6.55, 3.65, -5.5] as [number, number, number], rotY: 0, tex: galPic1, src: './assets/gallery/photo-1.jpg', title: 'მოგონება #1', w: 1.38, h: 1.04 },
-        { id: 'gal-pic-2', pos: [6.55, 2.05, -5.5] as [number, number, number], rotY: 0, tex: galPic2, src: './assets/gallery/photo-2.jpg', title: 'მოგონება #2', w: 1.38, h: 1.04 },
+        // Back wall (z=-5.46 clears wall paneling at -5.51; spaced cleanly between fireplace & curtains!)
+        { id: 'nw-tree', pos: [-0.55, 3.65, -5.46] as [number, number, number], rotY: 0, tex: picTreeTex, src: './assets/room/room-tree.jpeg', title: 'ჩვენი ნაძვის ხე', w: 1.38, h: 1.04 },
+        { id: 'nw-room-1', pos: [1.08, 3.65, -5.46] as [number, number, number], rotY: 0, tex: picRoom1Tex, src: './assets/room/room-1.jpg', title: 'საახალწლო ოთახი #1', w: 1.3, h: 0.98 },
+        { id: 'gal-pic-1', pos: [6.75, 3.65, -5.46] as [number, number, number], rotY: 0, tex: galPic1, src: './assets/gallery/photo-1.jpg', title: 'მოგონება #1', w: 1.36, h: 1.02 },
+        { id: 'gal-pic-2', pos: [6.75, 2.05, -5.46] as [number, number, number], rotY: 0, tex: galPic2, src: './assets/gallery/photo-2.jpg', title: 'მოგონება #2', w: 1.36, h: 1.02 },
 
-        // Left wall gallery
-        { id: 'nw-room-2', pos: [-9.12, 3.45, -0.35] as [number, number, number], rotY: Math.PI / 2, tex: picRoom2Tex, src: './assets/room/room-2.jpg', title: 'საახალწლო ოთახი #2', w: 1.55, h: 1.16 },
-        { id: 'gal-pic-3', pos: [-9.12, 3.45, 1.75] as [number, number, number], rotY: Math.PI / 2, tex: galPic3, src: './assets/gallery/photo-3.jpg', title: 'მოგონება #3', w: 1.48, h: 1.1 },
-        { id: 'gal-pic-4', pos: [-9.12, 3.45, 3.85] as [number, number, number], rotY: Math.PI / 2, tex: galPic4, src: './assets/gallery/photo-4.jpg', title: 'მოგონება #4', w: 1.48, h: 1.1 },
-        { id: 'gal-pic-5', pos: [-9.12, 1.95, 1.75] as [number, number, number], rotY: Math.PI / 2, tex: galPic5, src: './assets/gallery/photo-5.jpg', title: 'მოგონება #5', w: 1.42, h: 1.06 },
+        // Left wall gallery (x=-9.12 clears wall at -9.20)
+        { id: 'nw-room-2', pos: [-9.12, 3.45, -0.35] as [number, number, number], rotY: Math.PI / 2, tex: picRoom2Tex, src: './assets/room/room-2.jpg', title: 'საახალწლო ოთახი #2', w: 1.52, h: 1.12 },
+        { id: 'gal-pic-3', pos: [-9.12, 3.45, 1.75] as [number, number, number], rotY: Math.PI / 2, tex: galPic3, src: './assets/gallery/photo-3.jpg', title: 'მოგონება #3', w: 1.44, h: 1.08 },
+        { id: 'gal-pic-4', pos: [-9.12, 3.45, 3.85] as [number, number, number], rotY: Math.PI / 2, tex: galPic4, src: './assets/gallery/photo-4.jpg', title: 'მოგონება #4', w: 1.44, h: 1.08 },
+        { id: 'gal-pic-5', pos: [-9.12, 1.95, 1.75] as [number, number, number], rotY: Math.PI / 2, tex: galPic5, src: './assets/gallery/photo-5.jpg', title: 'მოგონება #5', w: 1.4, h: 1.04 },
 
-        // Right wall gallery
-        { id: 'gal-pic-6', pos: [9.12, 3.45, 0.0] as [number, number, number], rotY: -Math.PI / 2, tex: galPic6, src: './assets/gallery/photo-6.jpg', title: 'მოგონება #6', w: 1.52, h: 1.14 },
-        { id: 'gal-pic-7', pos: [9.12, 3.45, 2.15] as [number, number, number], rotY: -Math.PI / 2, tex: galPic7, src: './assets/gallery/photo-7.jpg', title: 'მოგონება #7', w: 1.48, h: 1.1 },
-        { id: 'gal-pic-8', pos: [9.12, 3.45, 4.3] as [number, number, number], rotY: -Math.PI / 2, tex: galPic8, src: './assets/gallery/photo-8.jpg', title: 'მოგონება #8', w: 1.48, h: 1.1 },
+        // Right wall gallery (x=9.12 clears wall at 9.20)
+        { id: 'gal-pic-6', pos: [9.12, 3.45, 0.0] as [number, number, number], rotY: -Math.PI / 2, tex: galPic6, src: './assets/gallery/photo-6.jpg', title: 'მოგონება #6', w: 1.5, h: 1.12 },
+        { id: 'gal-pic-7', pos: [9.12, 3.45, 2.15] as [number, number, number], rotY: -Math.PI / 2, tex: galPic7, src: './assets/gallery/photo-7.jpg', title: 'მოგონება #7', w: 1.44, h: 1.08 },
+        { id: 'gal-pic-8', pos: [9.12, 3.45, 4.3] as [number, number, number], rotY: -Math.PI / 2, tex: galPic8, src: './assets/gallery/photo-8.jpg', title: 'მოგონება #8', w: 1.44, h: 1.08 },
       ].map((frame) => {
         const isHov = hoveredFrame === frame.id;
         return (
@@ -733,29 +798,29 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
         );
       })}
 
-      {/* 3 INTERACTIVE VIDEO FRAMES FROM D:\qr\yvelaferi (Click -> Mutes all room sounds & plays video audio!) */}
+      {/* 3 INTERACTIVE VIDEO FRAMES FROM D:\qr\yvelaferi (Clean clearance from curtains & fireplace!) */}
       <GalleryVideoFrame
         item={ROOM_GALLERY_ITEMS[0]}
-        pos={[-0.95, 2.08, -5.5]}
+        pos={[-0.62, 2.08, -5.46]}
         rotY={0}
-        w={1.58}
-        h={1.04}
+        w={1.36}
+        h={0.94}
         onSelectMedia={onSelectMedia}
       />
       <GalleryVideoFrame
         item={ROOM_GALLERY_ITEMS[1]}
-        pos={[1.65, 2.08, -5.5]}
+        pos={[1.06, 2.08, -5.46]}
         rotY={0}
-        w={1.58}
-        h={1.04}
+        w={1.36}
+        h={0.94}
         onSelectMedia={onSelectMedia}
       />
       <GalleryVideoFrame
         item={ROOM_GALLERY_ITEMS[2]}
         pos={[-9.12, 3.35, -2.45]}
         rotY={Math.PI / 2}
-        w={1.62}
-        h={1.08}
+        w={1.56}
+        h={1.04}
         onSelectMedia={onSelectMedia}
       />
     </group>

@@ -150,7 +150,7 @@ function usePortraitTexture(url: string, label: string) {
         ctx.restore();
 
         tex.needsUpdate = true;
-        setLoaded(true);
+        queueMicrotask(() => setLoaded(true));
       };
       img.src = url;
     }

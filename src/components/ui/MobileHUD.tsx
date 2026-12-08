@@ -122,9 +122,9 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
             onClick={(e) => e.stopPropagation()}
             style={{
               background:
-                'linear-gradient(180deg, rgba(18, 38, 29, 0.96) 0%, rgba(11, 24, 18, 0.97) 55%, rgba(7, 15, 11, 0.98) 100%)',
+                'linear-gradient(180deg, rgba(16, 30, 23, 0.58) 0%, rgba(10, 19, 15, 0.66) 55%, rgba(7, 13, 10, 0.74) 100%)',
             }}
-            className="relative w-full max-w-sm rounded-[1.85rem] border border-[#f0d18c]/40 p-6 text-center shadow-[0_32px_96px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,240,200,0.18)] space-y-4"
+            className="relative w-full max-w-sm rounded-[1.85rem] backdrop-blur-md border border-[#f0d18c]/45 p-6 text-center shadow-[0_32px_96px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,244,214,0.22)] space-y-4 [&_h2]:drop-shadow-[0_2px_10px_rgba(0,0,0,0.88)] [&_p]:drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]"
           >
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/35 bg-[#f0d18c]/12 px-3.5 py-1 text-[11px] font-extrabold text-[#ffe39c] tracking-wide">
               <Sparkles className="h-3.5 w-3.5" />
