@@ -2,21 +2,25 @@
 import { HolidayAppState } from '../types/holiday';
 
 const CLOUD_URL_KEY = 'qr_holiday_cloud_db_url_v1';
+const DEFAULT_CLOUD_DB_URL =
+  'https://newyear-qr-default-rtdb.europe-west1.firebasedatabase.app';
 
 /**
  * Lightweight zero-dependency Cloud Sync using Firebase Realtime Database REST API.
- * - Set `VITE_FIREBASE_DB_URL` in Vercel env vars (e.g. https://your-project-default-rtdb.europe-west1.firebasedatabase.app)
- *   OR paste it once in the Admin Panel.
- * - Keeps prize stock, bluff outcomes, QR scans, and device locks synchronized across ALL phones in real time!
+ * Connected by default to `https://newyear-qr-default-rtdb.europe-west1.firebasedatabase.app`
+ * so EVERY phone automatically shares one live depletable prize inventory, bluff pool,
+ * QR scan counter, and device attempt limits in real time!
  */
 export function getCloudDbUrl(): string {
   const envUrl = (import.meta.env.VITE_FIREBASE_DB_URL as string | undefined)?.trim();
   if (envUrl) return envUrl.replace(/\/+$/, '');
   try {
-    return (localStorage.getItem(CLOUD_URL_KEY) || '').trim().replace(/\/+$/, '');
+    const saved = (localStorage.getItem(CLOUD_URL_KEY) || '').trim().replace(/\/+$/, '');
+    if (saved) return saved;
   } catch {
-    return '';
+    // ignore
   }
+  return DEFAULT_CLOUD_DB_URL;
 }
 
 export function setCloudDbUrl(url: string) {
