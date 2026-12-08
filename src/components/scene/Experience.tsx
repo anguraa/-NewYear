@@ -57,8 +57,8 @@ export const Experience: React.FC<ExperienceProps> = ({
   const getHomePose = useCallback(() => {
     if (isPortrait) {
       return {
-        pos: [1.55, 3.15, 9.6] as [number, number, number],
-        target: [-0.2, 2.85, -0.2] as [number, number, number],
+        pos: [1.35, 3.05, 10.6] as [number, number, number],
+        target: [0.35, 2.55, 0.05] as [number, number, number],
       };
     }
     return {

@@ -116,7 +116,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={step === 'opening' ? undefined : onClose}
-        className="fixed inset-0 z-50 bg-[#070b09]/48 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+        className="fixed inset-0 z-50 bg-[#070b09]/48 backdrop-blur-[3px] flex items-center justify-center px-3 py-[max(0.75rem,env(safe-area-inset-top))] sm:p-5 overflow-y-auto"
       >
         <motion.div
           initial={{ opacity: 0, scale: 0.92, y: 20 }}
@@ -124,7 +124,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
           exit={{ opacity: 0, scale: 0.94, y: 14 }}
           transition={{ type: 'spring', stiffness: 320, damping: 28 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-md rounded-[2.2rem] bg-gradient-to-b from-[#17211c]/90 via-[#101613]/93 to-[#090d0b]/95 border border-[#f0d18c]/30 p-6 sm:p-7 text-center shadow-[0_32px_96px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,240,200,0.14)] max-h-[92dvh] overflow-y-auto"
+          className="relative w-full max-w-md rounded-[1.6rem] sm:rounded-[2.2rem] bg-gradient-to-b from-[#17211c]/92 via-[#101613]/95 to-[#090d0b]/96 border border-[#f0d18c]/30 p-4 sm:p-7 text-center shadow-[0_32px_96px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,240,200,0.14)] max-h-[88dvh] overflow-y-auto overscroll-contain"
         >
           {step !== 'opening' && (
             <button

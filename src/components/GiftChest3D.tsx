@@ -284,7 +284,7 @@ export const GiftChest3D: React.FC<GiftChest3DProps> = ({
   return (
     <div
       onClick={onClick}
-      className="relative mx-auto w-full max-w-[340px] h-[250px] rounded-3xl overflow-hidden cursor-pointer"
+      className="relative mx-auto w-full max-w-[340px] h-[195px] sm:h-[250px] rounded-2xl sm:rounded-3xl overflow-hidden cursor-pointer"
       style={{
         background:
           'radial-gradient(circle at 50% 62%, rgba(28, 72, 48, 0.85) 0%, rgba(12, 26, 20, 0.96) 62%, rgba(8, 12, 10, 1) 100%)',

@@ -206,21 +206,21 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+        className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6"
       >
         <motion.div
           initial={{ opacity: 0, scale: 0.94, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-4xl max-h-[90dvh] rounded-[2rem] bg-[#12101B] border border-amber-300/30 text-white shadow-2xl overflow-hidden flex flex-col"
+          className="relative w-full max-w-4xl max-h-[90dvh] rounded-[1.4rem] sm:rounded-[2rem] bg-[#12101B] border border-amber-300/30 text-white shadow-2xl overflow-hidden flex flex-col"
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 bg-white/5 border-b border-white/10">
-            <div className="flex items-center gap-2.5">
-              <Lock className="w-5 h-5 text-amber-400" />
-              <h2 className="font-serif-ka text-lg font-bold text-amber-200">
-                დაფარული ადმინ პანელი (მხოლოდ მფლობელისთვის)
+          <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 bg-white/5 border-b border-white/10">
+            <div className="flex items-center gap-2 min-w-0">
+              <Lock className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
+              <h2 className="font-serif-ka text-sm sm:text-lg font-bold text-amber-200 truncate">
+                ადმინ პანელი
               </h2>
             </div>
             <button
@@ -262,7 +262,7 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
               </button>
             </form>
           ) : (
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-6 space-y-5 sm:space-y-6 overscroll-contain">
               {/* ADMIN TEST MODE & FULL ACCESS CONTROLS */}
               <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 to-emerald-500/10 border border-amber-300/35 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
