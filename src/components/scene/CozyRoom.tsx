@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { useTexture } from '@react-three/drei';
+import { ROOM_GALLERY_ITEMS } from '../../data/holidayData';
+import { RoomGalleryItem } from '../../types/holiday';
 
 /**
  * Generates a crisp 1024x1024 warm European oak hardwood floor texture
@@ -89,10 +92,152 @@ function createCreamRugTexture() {
  * - Tall recessed winter window with soft draped cream curtains & winter night sky
  * - Fully enclosed proportions so orbiting never reveals dark empty void
  */
-export const CozyRoom: React.FC = () => {
+interface GalleryVideoFrameProps {
+  item: RoomGalleryItem;
+  pos: [number, number, number];
+  rotY: number;
+  w: number;
+  h: number;
+  onSelectMedia?: (item: RoomGalleryItem) => void;
+}
+
+const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
+  item,
+  pos,
+  rotY,
+  w,
+  h,
+  onSelectMedia,
+}) => {
+  const [hovered, setHovered] = useState(false);
+
+  const videoTex = useMemo(() => {
+    const vid = document.createElement('video');
+    vid.src = item.src;
+    vid.crossOrigin = 'anonymous';
+    vid.loop = true;
+    vid.muted = true;
+    vid.playsInline = true;
+    vid.preload = 'metadata';
+    vid.play().catch(() => {});
+    const tex = new THREE.VideoTexture(vid);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return { tex, vid };
+  }, [item.src]);
+
+  useEffect(() => {
+    return () => {
+      videoTex.vid.pause();
+      videoTex.vid.removeAttribute('src');
+      videoTex.vid.load();
+      videoTex.tex.dispose();
+    };
+  }, [videoTex]);
+
+  return (
+    <group
+      position={pos}
+      rotation={[0, rotY, 0]}
+      scale={hovered ? 1.03 : 1}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        setHovered(true);
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        setHovered(false);
+        document.body.style.cursor = 'auto';
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelectMedia?.(item);
+      }}
+    >
+      {/* Gilded Brass Frame */}
+      <mesh castShadow>
+        <boxGeometry args={[w + 0.16, h + 0.16, 0.06]} />
+        <meshStandardMaterial
+          color={hovered ? '#f0cf7b' : '#c9a252'}
+          emissive={hovered ? '#c99636' : '#000000'}
+          emissiveIntensity={hovered ? 0.35 : 0}
+          metalness={0.84}
+          roughness={0.24}
+        />
+      </mesh>
+      {/* Warm Ivory Mat Border */}
+      <mesh position={[0, 0, 0.032]}>
+        <planeGeometry args={[w + 0.05, h + 0.05]} />
+        <meshStandardMaterial color="#f4ece0" roughness={0.85} />
+      </mesh>
+      {/* Live Muted Video Preview Texture */}
+      <mesh position={[0, 0, 0.036]}>
+        <planeGeometry args={[w, h]} />
+        <meshBasicMaterial map={videoTex.tex} toneMapped={false} />
+      </mesh>
+      {/* Golden Play Button Badge (signals clickable video with sound!) */}
+      <group position={[0, 0, 0.044]}>
+        <mesh>
+          <circleGeometry args={[0.17, 24]} />
+          <meshBasicMaterial color="#120d0a" transparent opacity={0.68} />
+        </mesh>
+        <mesh position={[0, 0, 0.002]}>
+          <ringGeometry args={[0.155, 0.178, 24]} />
+          <meshBasicMaterial color="#f5d47e" />
+        </mesh>
+        <mesh position={[0.02, 0, 0.004]} rotation={[0, 0, -Math.PI / 2]}>
+          <circleGeometry args={[0.075, 3]} />
+          <meshBasicMaterial color="#ffe7a8" />
+        </mesh>
+      </group>
+      {/* Subtle Brass Picture Lamp */}
+      <mesh position={[0, h / 2 + 0.14, 0.12]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.022, 0.022, 0.42, 12]} />
+        <meshStandardMaterial
+          color="#d4af5a"
+          emissive="#ffcf78"
+          emissiveIntensity={0.65}
+          metalness={0.88}
+          roughness={0.2}
+        />
+      </mesh>
+    </group>
+  );
+};
+
+interface CozyRoomProps {
+  onSelectMedia?: (item: RoomGalleryItem) => void;
+}
+
+export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
   const floorMap = useMemo(() => createLuxuryOakFloorTexture(), []);
   const rugMap = useMemo(() => createCreamRugTexture(), []);
   const steamRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const [hoveredFrame, setHoveredFrame] = useState<string | null>(null);
+  const [
+    picTreeTex,
+    picRoom1Tex,
+    picRoom2Tex,
+    galPic1,
+    galPic2,
+    galPic3,
+    galPic4,
+    galPic5,
+    galPic6,
+    galPic7,
+    galPic8,
+  ] = useTexture([
+    './assets/room/room-tree.jpeg',
+    './assets/room/room-1.jpg',
+    './assets/room/room-2.jpg',
+    './assets/gallery/photo-1.jpg',
+    './assets/gallery/photo-2.jpg',
+    './assets/gallery/photo-3.jpg',
+    './assets/gallery/photo-4.jpg',
+    './assets/gallery/photo-5.jpg',
+    './assets/gallery/photo-6.jpg',
+    './assets/gallery/photo-7.jpg',
+    './assets/gallery/photo-8.jpg',
+  ]);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -356,8 +501,263 @@ export const CozyRoom: React.FC = () => {
             side={THREE.DoubleSide}
           />
         </mesh>
-        <pointLight position={[0, 2.55, 0]} color="#ffc878" intensity={6.5} distance={9.5} decay={1.6} />
+        <pointLight position={[0, 2.55, 0]} color="#ffc878" intensity={7.2} distance={10.5} decay={1.55} />
       </group>
+
+      {/* WARM FESTIVE EVERGREEN & FAIRY-LIGHT WALL GARLAND SWAG ACROSS BACK WALL */}
+      <group position={[0, 5.25, -5.45]}>
+        {Array.from({ length: 38 }, (_, i) => {
+          const t = i / 37;
+          const x = -7.8 + t * 15.6;
+          const swag = Math.abs(Math.sin(t * Math.PI * 3)) * 0.62;
+          const y = -swag;
+          const isWarmAmber = i % 2 === 0;
+          return (
+            <group key={i} position={[x, y, 0.04]}>
+              {/* Pine bough tuft */}
+              <mesh rotation={[0, 0, (i % 2 ? 0.3 : -0.3)]}>
+                <sphereGeometry args={[0.14, 7, 7]} />
+                <meshStandardMaterial color="#184229" roughness={0.85} />
+              </mesh>
+              {/* Warm fairy bulb */}
+              <mesh position={[0, -0.04, 0.08]}>
+                <sphereGeometry args={[0.042, 8, 8]} />
+                <meshBasicMaterial color={isWarmAmber ? '#ffe094' : '#fff5d6'} toneMapped={false} />
+              </mesh>
+              {/* Occasional ruby-red Christmas berry / mini bauble */}
+              {i % 4 === 1 && (
+                <mesh position={[0.04, -0.1, 0.09]}>
+                  <sphereGeometry args={[0.055, 10, 10]} />
+                  <meshStandardMaterial color="#b91c1c" metalness={0.55} roughness={0.22} />
+                </mesh>
+              )}
+            </group>
+          );
+        })}
+        <pointLight position={[0, -0.4, 0.9]} color="#ffcb7a" intensity={3.2} distance={13} decay={1.7} />
+      </group>
+
+      {/* FESTIVE CHRISTMAS WREATH WITH VELVET BOW & FAIRY LIGHTS ABOVE FIREPLACE */}
+      <group position={[-3.22, 3.68, -4.12]} rotation={[0, 0.24, 0]}>
+        <mesh castShadow>
+          <torusGeometry args={[0.56, 0.16, 14, 32]} />
+          <meshStandardMaterial color="#164026" roughness={0.82} />
+        </mesh>
+        {/* Gold & Ruby Ornaments + Warm Lights Around the Wreath */}
+        {Array.from({ length: 12 }, (_, idx) => {
+          const a = (idx / 12) * Math.PI * 2;
+          const wx = Math.cos(a) * 0.56;
+          const wy = Math.sin(a) * 0.56;
+          return (
+            <group key={idx} position={[wx, wy, 0.14]}>
+              <mesh>
+                <sphereGeometry args={[idx % 2 === 0 ? 0.058 : 0.036, 10, 10]} />
+                {idx % 2 === 0 ? (
+                  <meshStandardMaterial
+                    color={idx % 4 === 0 ? '#c41e2e' : '#e6c068'}
+                    metalness={0.72}
+                    roughness={0.22}
+                  />
+                ) : (
+                  <meshBasicMaterial color="#ffe29a" toneMapped={false} />
+                )}
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Red Velvet Bow at Bottom of Wreath */}
+        <mesh position={[-0.12, -0.56, 0.17]} rotation={[0, 0, 0.35]}>
+          <boxGeometry args={[0.24, 0.12, 0.06]} />
+          <meshStandardMaterial color="#9e1422" roughness={0.78} />
+        </mesh>
+        <mesh position={[0.12, -0.56, 0.17]} rotation={[0, 0, -0.35]}>
+          <boxGeometry args={[0.24, 0.12, 0.06]} />
+          <meshStandardMaterial color="#9e1422" roughness={0.78} />
+        </mesh>
+        <mesh position={[0, -0.56, 0.18]}>
+          <sphereGeometry args={[0.065, 10, 10]} />
+          <meshStandardMaterial color="#b91c1c" roughness={0.7} />
+        </mesh>
+      </group>
+
+      {/* WARM FESTIVE PILLOW & THROW ON ARMCHAIR + CANDLES ON SIDE TABLE */}
+      <group position={[-4.25, 0, -0.95]} rotation={[0, 0.72, 0]}>
+        <mesh position={[-0.18, 0.7, -0.16]} rotation={[-0.2, 0.25, -0.15]} castShadow>
+          <boxGeometry args={[0.38, 0.34, 0.14]} />
+          <meshStandardMaterial color="#8f1824" roughness={0.88} />
+        </mesh>
+      </group>
+      <group position={[-3.05, 0.6, 0.05]}>
+        {/* Warm Festive Pillar Candle beside Hot Cocoa */}
+        <mesh position={[-0.14, 0.11, -0.08]}>
+          <cylinderGeometry args={[0.048, 0.052, 0.22, 14]} />
+          <meshStandardMaterial color="#f5ebd6" roughness={0.45} />
+        </mesh>
+        <mesh position={[-0.14, 0.24, -0.08]}>
+          <sphereGeometry args={[0.022, 8, 8]} />
+          <meshBasicMaterial color="#ffcf66" toneMapped={false} />
+        </mesh>
+        <pointLight position={[-0.14, 0.32, -0.08]} color="#ffbe5c" intensity={1.8} distance={3.5} decay={2} />
+      </group>
+
+      {/* HANGING GOLDEN HOLIDAY STAR CHANDELIER (CEILING WARMTH) */}
+      <group position={[0.4, 7.6, -0.4]}>
+        <mesh position={[0, 0.75, 0]}>
+          <cylinderGeometry args={[0.015, 0.015, 1.5, 8]} />
+          <meshStandardMaterial color="#c9a252" metalness={0.9} roughness={0.22} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.85, 0.025, 10, 36]} />
+          <meshStandardMaterial color="#d4af5a" metalness={0.9} roughness={0.22} />
+        </mesh>
+        {Array.from({ length: 8 }, (_, idx) => {
+          const a = (idx / 8) * Math.PI * 2;
+          return (
+            <group key={idx} position={[Math.cos(a) * 0.85, 0.08, Math.sin(a) * 0.85]}>
+              <mesh>
+                <cylinderGeometry args={[0.024, 0.024, 0.14, 8]} />
+                <meshStandardMaterial color="#fff6e0" roughness={0.4} />
+              </mesh>
+              <mesh position={[0, 0.09, 0]}>
+                <sphereGeometry args={[0.028, 8, 8]} />
+                <meshBasicMaterial color="#ffdf94" toneMapped={false} />
+              </mesh>
+            </group>
+          );
+        })}
+        <pointLight position={[0, -0.2, 0]} color="#ffd594" intensity={5.2} distance={14} decay={1.6} />
+      </group>
+
+      {/* COZY BRASS CANDLE LANTERNS NEAR HEARTH & RUG */}
+      {[
+        [-1.95, 0, -2.25],
+        [3.65, 0, -1.85],
+        [-2.75, 0, 2.35],
+      ].map(([lx, ly, lz], i) => (
+        <group key={i} position={[lx, ly, lz]}>
+          <mesh position={[0, 0.22, 0]} castShadow>
+            <cylinderGeometry args={[0.13, 0.15, 0.44, 6]} />
+            <meshStandardMaterial color="#b08b46" metalness={0.82} roughness={0.28} wireframe />
+          </mesh>
+          <mesh position={[0, 0.14, 0]}>
+            <cylinderGeometry args={[0.055, 0.06, 0.22, 12]} />
+            <meshStandardMaterial
+              color="#fff4d2"
+              emissive="#ffaa38"
+              emissiveIntensity={1.6}
+              roughness={0.4}
+            />
+          </mesh>
+          <pointLight position={[0, 0.35, 0]} color="#ffb752" intensity={2.2} distance={4.8} decay={1.8} />
+        </group>
+      ))}
+
+      {/* FRAMED HOLIDAY PHOTOS (D:\qr\nw tre + D:\qr\yvelaferi) HUNG ACROSS ALL 3 COZY WALLS */}
+      {[
+        // Back wall (around fireplace & window)
+        { id: 'nw-tree', pos: [-0.35, 3.62, -5.5] as [number, number, number], rotY: 0, tex: picTreeTex, src: './assets/room/room-tree.jpeg', title: 'ჩვენი ნაძვის ხე', w: 1.5, h: 1.12 },
+        { id: 'nw-room-1', pos: [1.45, 3.62, -5.5] as [number, number, number], rotY: 0, tex: picRoom1Tex, src: './assets/room/room-1.jpg', title: 'საახალწლო ოთახი #1', w: 1.3, h: 1.0 },
+        { id: 'gal-pic-1', pos: [6.55, 3.65, -5.5] as [number, number, number], rotY: 0, tex: galPic1, src: './assets/gallery/photo-1.jpg', title: 'მოგონება #1', w: 1.38, h: 1.04 },
+        { id: 'gal-pic-2', pos: [6.55, 2.05, -5.5] as [number, number, number], rotY: 0, tex: galPic2, src: './assets/gallery/photo-2.jpg', title: 'მოგონება #2', w: 1.38, h: 1.04 },
+
+        // Left wall gallery
+        { id: 'nw-room-2', pos: [-9.12, 3.45, -0.35] as [number, number, number], rotY: Math.PI / 2, tex: picRoom2Tex, src: './assets/room/room-2.jpg', title: 'საახალწლო ოთახი #2', w: 1.55, h: 1.16 },
+        { id: 'gal-pic-3', pos: [-9.12, 3.45, 1.75] as [number, number, number], rotY: Math.PI / 2, tex: galPic3, src: './assets/gallery/photo-3.jpg', title: 'მოგონება #3', w: 1.48, h: 1.1 },
+        { id: 'gal-pic-4', pos: [-9.12, 3.45, 3.85] as [number, number, number], rotY: Math.PI / 2, tex: galPic4, src: './assets/gallery/photo-4.jpg', title: 'მოგონება #4', w: 1.48, h: 1.1 },
+        { id: 'gal-pic-5', pos: [-9.12, 1.95, 1.75] as [number, number, number], rotY: Math.PI / 2, tex: galPic5, src: './assets/gallery/photo-5.jpg', title: 'მოგონება #5', w: 1.42, h: 1.06 },
+
+        // Right wall gallery
+        { id: 'gal-pic-6', pos: [9.12, 3.45, 0.0] as [number, number, number], rotY: -Math.PI / 2, tex: galPic6, src: './assets/gallery/photo-6.jpg', title: 'მოგონება #6', w: 1.52, h: 1.14 },
+        { id: 'gal-pic-7', pos: [9.12, 3.45, 2.15] as [number, number, number], rotY: -Math.PI / 2, tex: galPic7, src: './assets/gallery/photo-7.jpg', title: 'მოგონება #7', w: 1.48, h: 1.1 },
+        { id: 'gal-pic-8', pos: [9.12, 3.45, 4.3] as [number, number, number], rotY: -Math.PI / 2, tex: galPic8, src: './assets/gallery/photo-8.jpg', title: 'მოგონება #8', w: 1.48, h: 1.1 },
+      ].map((frame) => {
+        const isHov = hoveredFrame === frame.id;
+        return (
+          <group
+            key={frame.id}
+            position={frame.pos}
+            rotation={[0, frame.rotY, 0]}
+            scale={isHov ? 1.03 : 1}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              setHoveredFrame(frame.id);
+              document.body.style.cursor = 'pointer';
+            }}
+            onPointerOut={() => {
+              setHoveredFrame((cur) => (cur === frame.id ? null : cur));
+              document.body.style.cursor = 'auto';
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectMedia?.({
+                id: frame.id,
+                type: 'image',
+                src: frame.src,
+                title: frame.title,
+              });
+            }}
+          >
+            {/* Gilded Brass Outer Frame */}
+            <mesh castShadow>
+              <boxGeometry args={[frame.w + 0.16, frame.h + 0.16, 0.06]} />
+              <meshStandardMaterial
+                color={isHov ? '#f0cf7b' : '#c9a252'}
+                emissive={isHov ? '#c99636' : '#000000'}
+                emissiveIntensity={isHov ? 0.3 : 0}
+                metalness={0.82}
+                roughness={0.26}
+              />
+            </mesh>
+            {/* Warm Ivory Mat Border */}
+            <mesh position={[0, 0, 0.032]}>
+              <planeGeometry args={[frame.w + 0.05, frame.h + 0.05]} />
+              <meshStandardMaterial color="#f4ece0" roughness={0.85} />
+            </mesh>
+            {/* Photo */}
+            <mesh position={[0, 0, 0.036]}>
+              <planeGeometry args={[frame.w, frame.h]} />
+              <meshStandardMaterial map={frame.tex} roughness={0.42} metalness={0.05} />
+            </mesh>
+            {/* Subtle Brass Museum Picture Lamp on Top */}
+            <mesh position={[0, frame.h / 2 + 0.14, 0.12]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.022, 0.022, 0.42, 12]} />
+              <meshStandardMaterial
+                color="#d4af5a"
+                emissive="#ffcf78"
+                emissiveIntensity={0.6}
+                metalness={0.88}
+                roughness={0.2}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* 3 INTERACTIVE VIDEO FRAMES FROM D:\qr\yvelaferi (Click -> Mutes all room sounds & plays video audio!) */}
+      <GalleryVideoFrame
+        item={ROOM_GALLERY_ITEMS[0]}
+        pos={[-0.95, 2.08, -5.5]}
+        rotY={0}
+        w={1.58}
+        h={1.04}
+        onSelectMedia={onSelectMedia}
+      />
+      <GalleryVideoFrame
+        item={ROOM_GALLERY_ITEMS[1]}
+        pos={[1.65, 2.08, -5.5]}
+        rotY={0}
+        w={1.58}
+        h={1.04}
+        onSelectMedia={onSelectMedia}
+      />
+      <GalleryVideoFrame
+        item={ROOM_GALLERY_ITEMS[2]}
+        pos={[-9.12, 3.35, -2.45]}
+        rotY={Math.PI / 2}
+        w={1.62}
+        h={1.08}
+        onSelectMedia={onSelectMedia}
+      />
     </group>
   );
 };

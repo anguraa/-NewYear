@@ -4,12 +4,14 @@ import { useThree } from '@react-three/fiber';
 import { CameraControls, Environment, Lightformer } from '@react-three/drei';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import { PhotoOrnamentData } from '../../data/ornamentConfig';
+import { GiftHotspot, RoomGalleryItem } from '../../types/holiday';
 import { PhotorealTree } from './PhotorealTree';
 import { PhotoOrnaments } from './PhotoOrnaments';
 import { CozyRoom } from './CozyRoom';
 import { Fireplace } from './Fireplace';
 import { SnowSystem } from './SnowSystem';
 import { HolidayTrain } from './HolidayTrain';
+import { BreakableBaubles3D } from './BreakableBaubles3D';
 
 interface ExperienceProps {
   isMobile: boolean;
@@ -19,7 +21,12 @@ interface ExperienceProps {
   resetSignal: number;
   findNextSignal: number;
   shakeSignal: number;
+  spinSignal: number;
   onTreeShake: () => void;
+  brokenOrnaments: string[];
+  onBreakOrnament: (id: string) => void;
+  onSelectGift: (gift: GiftHotspot) => void;
+  onSelectMedia: (item: RoomGalleryItem) => void;
 }
 
 export const Experience: React.FC<ExperienceProps> = ({
@@ -30,7 +37,12 @@ export const Experience: React.FC<ExperienceProps> = ({
   resetSignal,
   findNextSignal,
   shakeSignal,
+  spinSignal,
   onTreeShake,
+  brokenOrnaments,
+  onBreakOrnament,
+  onSelectGift,
+  onSelectMedia,
 }) => {
   const controlsRef = useRef<CameraControls>(null);
   const prevPoseRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
@@ -38,6 +50,7 @@ export const Experience: React.FC<ExperienceProps> = ({
   selectedRef.current = selectedOrnament;
   const lastFindSignalRef = useRef(0);
   const lastResetSignalRef = useRef(0);
+  const lastSpinSignalRef = useRef(0);
   const { size, camera } = useThree();
   const isPortrait = size.height > size.width;
 
@@ -54,7 +67,6 @@ export const Experience: React.FC<ExperienceProps> = ({
     };
   }, [isPortrait]);
 
-  // Set initial cozy room + fireplace + tree framing & soft room boundary
   useEffect(() => {
     if (!controlsRef.current) return;
     const { pos, target } = getHomePose();
@@ -64,7 +76,6 @@ export const Experience: React.FC<ExperienceProps> = ({
     controlsRef.current.setLookAt(pos[0], pos[1], pos[2], target[0], target[1], target[2], false);
   }, [getHomePose]);
 
-  // Smoothly fly camera to selected ornament (stable callback — no runaway re-triggers!)
   const focusOrnament = useCallback(
     (orn: PhotoOrnamentData, worldPos?: THREE.Vector3) => {
       if (!controlsRef.current) return;
@@ -106,7 +117,15 @@ export const Experience: React.FC<ExperienceProps> = ({
     [isPortrait, onSelectOrnament]
   );
 
-  // Handle Reset View button (only when resetSignal increments)
+  // Smooth 360° Tree Spin Orbit!
+  useEffect(() => {
+    if (spinSignal === lastSpinSignalRef.current || !controlsRef.current) return;
+    lastSpinSignalRef.current = spinSignal;
+    onSelectOrnament(null);
+    controlsRef.current.rotate(Math.PI * 2, 0, true);
+  }, [spinSignal, onSelectOrnament]);
+
+  // Reset View
   useEffect(() => {
     if (resetSignal === lastResetSignalRef.current || !controlsRef.current) return;
     lastResetSignalRef.current = resetSignal;
@@ -116,7 +135,7 @@ export const Experience: React.FC<ExperienceProps> = ({
     controlsRef.current.setLookAt(pos[0], pos[1], pos[2], target[0], target[1], target[2], true);
   }, [resetSignal, getHomePose, onSelectOrnament]);
 
-  // Handle "Back from Ornament" (selectedOrnament becomes null from HUD)
+  // Back from Ornament
   const prevSelectedRef = useRef<PhotoOrnamentData | null>(null);
   useEffect(() => {
     if (prevSelectedRef.current && !selectedOrnament && controlsRef.current) {
@@ -132,7 +151,7 @@ export const Experience: React.FC<ExperienceProps> = ({
     prevSelectedRef.current = selectedOrnament;
   }, [selectedOrnament, getHomePose]);
 
-  // Handle "Find / Next Ornament" HUD trigger (strictly once per click!)
+  // Find Next Ornament
   const nextIdxRef = useRef(0);
   useEffect(() => {
     if (findNextSignal === lastFindSignalRef.current || ornaments.length === 0) return;
@@ -142,7 +161,7 @@ export const Experience: React.FC<ExperienceProps> = ({
     focusOrnament(orn);
   }, [findNextSignal, ornaments, focusOrnament]);
 
-  // Exit reveal if user pinches out significantly while viewing an ornament
+  // Exit reveal on pinch out
   useEffect(() => {
     const ctrl = controlsRef.current;
     if (!ctrl || !selectedOrnament) return;
@@ -154,10 +173,28 @@ export const Experience: React.FC<ExperienceProps> = ({
       }
     };
     ctrl.addEventListener('control', onControl);
-    return () => {
-      ctrl.removeEventListener('control', onControl);
-    };
+    return () => ctrl.removeEventListener('control', onControl);
   }, [selectedOrnament, camera, onSelectOrnament]);
+
+  const handleGiftFocus = (gift: GiftHotspot, worldPos: THREE.Vector3) => {
+    if (controlsRef.current) {
+      const dir = new THREE.Vector3(worldPos.x - 0.55, 0, worldPos.z - 0.2).normalize();
+      const camPos = worldPos
+        .clone()
+        .add(dir.multiplyScalar(2.4))
+        .add(new THREE.Vector3(0, 1.1, 0));
+      controlsRef.current.setLookAt(
+        camPos.x,
+        camPos.y,
+        camPos.z,
+        worldPos.x,
+        worldPos.y + 0.1,
+        worldPos.z,
+        true
+      );
+    }
+    onSelectGift(gift);
+  };
 
   const shadowRes = isMobile ? 1024 : 2048;
 
@@ -166,19 +203,13 @@ export const Experience: React.FC<ExperienceProps> = ({
       <color attach="background" args={['#18100d']} />
       <fogExp2 attach="fog" args={['#18100d', 0.034]} />
 
-      {/* Procedural Warm Room & Window IBL Reflections for Glass Baubles */}
       <Environment resolution={256}>
-        {/* Cozy warm room ceiling & lamp bounce */}
         <Lightformer form="rect" intensity={2.2} color="#ffe3b5" position={[4, 6, 5]} scale={[6, 4, 1]} target={[0, 2, 0]} />
-        {/* Warm fireplace bounce from the left */}
         <Lightformer form="circle" intensity={3.4} color="#ff852b" position={[-6, 2, -4]} scale={4.5} target={[0, 2, 0]} />
-        {/* Cool blue winter window reflection from the right */}
         <Lightformer form="rect" intensity={2.4} color="#9bc8ff" position={[6, 4, -5]} scale={[4, 6, 1]} target={[0, 2, 0]} />
-        {/* Soft floor bounce */}
         <Lightformer form="ring" intensity={0.7} color="#5e3a24" position={[0, -4, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={10} />
       </Environment>
 
-      {/* Studio-Quality Cozy Room Lighting */}
       <hemisphereLight args={['#b8d0ee', '#382215', 0.68]} />
       <directionalLight
         position={[5.2, 8.4, 6.2]}
@@ -194,11 +225,9 @@ export const Experience: React.FC<ExperienceProps> = ({
         shadow-camera-bottom={-3}
         shadow-bias={-0.0005}
       />
-      {/* Warm inner tree radiance */}
       <pointLight position={[0.55, 1.9, 0.2]} color="#ffad42" intensity={2.2} distance={6.5} decay={1.7} />
       <pointLight position={[0.55, 3.8, 0.2]} color="#ffca6e" intensity={1.7} distance={5.8} decay={1.7} />
 
-      {/* True 3D Camera Controls (Physical Dolly into Branches, Zero Floor Clipping) */}
       <CameraControls
         ref={controlsRef}
         makeDefault
@@ -212,16 +241,21 @@ export const Experience: React.FC<ExperienceProps> = ({
         truckSpeed={0.8}
       />
 
-      {/* Click empty background to exit ornament reveal */}
       <group
         onPointerMissed={() => {
           if (selectedOrnament) onSelectOrnament(null);
         }}
       >
-        <CozyRoom />
+        <CozyRoom onSelectMedia={onSelectMedia} />
         <Fireplace />
-        <PhotorealTree isMobile={isMobile} shakeSignal={shakeSignal} onTreeShake={onTreeShake} />
+        <PhotorealTree
+          isMobile={isMobile}
+          shakeSignal={shakeSignal}
+          onTreeShake={onTreeShake}
+          onSelectGift={handleGiftFocus}
+        />
         <HolidayTrain />
+        <BreakableBaubles3D brokenIds={brokenOrnaments} onBreak={onBreakOrnament} />
         <PhotoOrnaments
           ornaments={ornaments}
           selectedId={selectedOrnament?.id ?? null}
@@ -237,7 +271,6 @@ export const Experience: React.FC<ExperienceProps> = ({
         <SnowSystem />
       </group>
 
-      {/* Selective Post-Processing Bloom + Cinematic 35mm Warm Vignette with MSAA 4x */}
       <EffectComposer multisampling={4}>
         <Bloom mipmapBlur luminanceThreshold={1.06} intensity={0.46} />
         <Vignette eskil={false} offset={0.22} darkness={0.44} />

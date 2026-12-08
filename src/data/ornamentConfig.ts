@@ -71,7 +71,7 @@ export function generatePhotoOrnaments(
 
     items.push({
       id: i + 1,
-      photoUrl: entry?.url || `/photos/photo-${num}.jpg`,
+      photoUrl: entry?.url || `./photos/photo-${num}.jpg`,
       title: entry?.title || `მეგობრების მოგონება #${i + 1}`,
       position: [x, y, z],
       outwardNormal: [nx, 0.04, nz],

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import { TREE_DIMS } from '../../data/ornamentConfig';
+import { GiftHotspot } from '../../types/holiday';
 import { createTwinkleMaterial } from '../../shaders/twinkleShader';
 import { soundEngine } from '../../utils/soundEngine';
 
@@ -276,9 +277,15 @@ interface PhotorealTreeProps {
   isMobile: boolean;
   shakeSignal: number;
   onTreeShake: () => void;
+  onSelectGift?: (gift: GiftHotspot, worldPos: THREE.Vector3) => void;
 }
 
-export const PhotorealTree: React.FC<PhotorealTreeProps> = ({ isMobile, shakeSignal, onTreeShake }) => {
+export const PhotorealTree: React.FC<PhotorealTreeProps> = ({
+  isMobile,
+  shakeSignal,
+  onTreeShake,
+  onSelectGift,
+}) => {
   const { treePosition, treeHeight, baseY, maxRadius } = TREE_DIMS;
 
   const canopyRef = useRef<THREE.Group>(null);
@@ -296,6 +303,7 @@ export const PhotorealTree: React.FC<PhotorealTreeProps> = ({ isMobile, shakeSig
   const starSpinVelRef = useRef(0);
   const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
   const [bouncingGift, setBouncingGift] = useState<number | null>(null);
+  const [hoveredGift, setHoveredGift] = useState<number | null>(null);
 
   const { map: barkTex, bumpMap: barkBump } = useMemo(() => createBarkTextures(), []);
   const trunkGeo = useMemo(() => createOrganicTrunkGeometry(treeHeight + 0.1), [treeHeight]);
@@ -692,6 +700,7 @@ export const PhotorealTree: React.FC<PhotorealTreeProps> = ({ isMobile, shakeSig
         <instancedMesh
           ref={limbsRef}
           args={[undefined, undefined, treeData.limbMatrices.length]}
+          frustumCulled={false}
           onPointerDown={handleBranchPointerDown}
           onPointerUp={handleBranchPointerUp}
         >
@@ -699,38 +708,57 @@ export const PhotorealTree: React.FC<PhotorealTreeProps> = ({ isMobile, shakeSig
           <meshStandardMaterial map={barkTex} color="#523622" roughness={0.92} />
         </instancedMesh>
 
-        {/* 100,000+ REAL SOLID 3D INDIVIDUAL PINE NEEDLES (Tap anywhere to shake & hear "krkrk" rustle!) */}
+        {/* 100,000+ REAL SOLID 3D INDIVIDUAL PINE NEEDLES (frustumCulled=false prevents needles from disappearing on rotation!) */}
         <instancedMesh
           ref={shootsRef}
           args={[shootGeo, undefined, treeData.shootMatrices.length]}
+          frustumCulled={false}
           receiveShadow
           onPointerDown={handleBranchPointerDown}
           onPointerUp={handleBranchPointerUp}
         >
           <meshStandardMaterial
             vertexColors
-            roughness={0.58}
-            metalness={0.05}
-            envMapIntensity={0.95}
+            roughness={0.54}
+            metalness={0.06}
+            envMapIntensity={1.05}
             side={THREE.DoubleSide}
           />
         </instancedMesh>
 
         {/* Natural Forest Pinecones Tucked on Outer Boughs */}
-        <instancedMesh ref={conesRef} args={[undefined, undefined, treeData.coneMatrices.length]}>
+        <instancedMesh
+          ref={conesRef}
+          args={[undefined, undefined, treeData.coneMatrices.length]}
+          frustumCulled={false}
+        >
           <dodecahedronGeometry args={[0.052, 0]} />
           <meshStandardMaterial color="#593620" roughness={0.86} metalness={0.04} />
         </instancedMesh>
 
         {/* 400 GLSL Twinkling Warm Incandescent Micro-LED Fairy Lights */}
-        <instancedMesh ref={bulbsRef} args={[undefined, twinkleMat, treeData.bulbMatrices.length]}>
-          <sphereGeometry args={[0.022, 8, 8]} />
+        <instancedMesh
+          ref={bulbsRef}
+          args={[undefined, twinkleMat, treeData.bulbMatrices.length]}
+          frustumCulled={false}
+        >
+          <sphereGeometry args={[0.029, 8, 8]} />
         </instancedMesh>
 
         {/* Catenary-Draped Champagne-Gold Beaded Garland */}
-        <instancedMesh ref={beadsRef} args={[undefined, undefined, treeData.beadMatrices.length]}>
-          <sphereGeometry args={[0.019, 8, 8]} />
-          <meshStandardMaterial color="#e8c675" roughness={0.2} metalness={0.92} />
+        <instancedMesh
+          ref={beadsRef}
+          args={[undefined, undefined, treeData.beadMatrices.length]}
+          frustumCulled={false}
+        >
+          <sphereGeometry args={[0.021, 8, 8]} />
+          <meshStandardMaterial
+            color="#f0cf7b"
+            emissive="#c99636"
+            emissiveIntensity={0.22}
+            roughness={0.18}
+            metalness={0.94}
+          />
         </instancedMesh>
 
         {/* Interactive Sculpted 3D Moravian Starburst Topper (Tap for spin + magical celesta chime!) */}
@@ -779,24 +807,61 @@ export const PhotorealTree: React.FC<PhotorealTreeProps> = ({ isMobile, shakeSig
         <meshStandardMaterial map={barkTex} color="#8a6544" roughness={0.88} />
       </mesh>
 
-      {/* 12 Interactive Wrapped Gift Boxes (Tap any gift for playful hop + paper crinkle sound!) */}
+      {/* 12 Interactive Wrapped Gift Boxes — EVERY SINGLE ONE opens the Tanki Online Case Opening! */}
       {treeData.gifts.map((g, idx) => {
         const isHopping = bouncingGift === idx;
+        const isHovered = hoveredGift === idx;
         return (
           <group
             key={idx}
-            position={[g.pos[0], g.pos[1] + (isHopping ? 0.14 : 0), g.pos[2]]}
+            position={[g.pos[0], g.pos[1] + (isHopping ? 0.14 : isHovered ? 0.07 : 0), g.pos[2]]}
             rotation={[0, g.rotY + (isHopping ? 0.22 : 0), isHopping ? 0.08 : 0]}
+            scale={isHovered ? 1.07 : 1}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              setHoveredGift(idx);
+              document.body.style.cursor = 'pointer';
+            }}
+            onPointerOut={() => {
+              setHoveredGift((cur) => (cur === idx ? null : cur));
+              document.body.style.cursor = 'auto';
+            }}
             onClick={(e) => {
               e.stopPropagation();
               soundEngine.playGiftCrinkle();
               setBouncingGift(idx);
               window.setTimeout(() => setBouncingGift((cur) => (cur === idx ? null : cur)), 260);
+              if (onSelectGift) {
+                const wp = new THREE.Vector3(
+                  treePosition[0] + g.pos[0],
+                  treePosition[1] + g.pos[1] + g.h * 0.5,
+                  treePosition[2] + g.pos[2]
+                );
+                onSelectGift(
+                  {
+                    id: `tree-gift-${idx + 1}`,
+                    label: `საჩუქარი #${idx + 1}`,
+                    x: 50,
+                    y: 85,
+                    width: 8,
+                    height: 8,
+                    boxColor: g.box,
+                    ribbonColor: g.rib,
+                  },
+                  wp
+                );
+              }
             }}
           >
             <mesh position={[0, g.h * 0.5, 0]} castShadow receiveShadow>
               <boxGeometry args={[g.w, g.h, g.d]} />
-              <meshStandardMaterial color={g.box} roughness={0.62} metalness={0.08} />
+              <meshStandardMaterial
+                color={g.box}
+                roughness={0.52}
+                metalness={0.14}
+                emissive={isHovered ? '#ffbe55' : '#000000'}
+                emissiveIntensity={isHovered ? 0.28 : 0}
+              />
             </mesh>
             <mesh position={[0, g.h * 0.5, 0]}>
               <boxGeometry args={[g.w + 0.01, g.h + 0.01, 0.045]} />

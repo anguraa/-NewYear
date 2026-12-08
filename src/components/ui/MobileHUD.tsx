@@ -1,88 +1,70 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, QrCode, RotateCcw, Sparkles, TreePine, Volume2, VolumeX } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Gift,
+  QrCode,
+  RotateCcw,
+  RotateCw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  TrainFront,
+  TreePine,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { PhotoOrnamentData } from '../../data/ornamentConfig';
+import { audioEngine } from '../../lib/audioEngine';
 
 interface MobileHUDProps {
   ready: boolean;
-  discoveredCount: number;
-  totalCount: number;
   selectedOrnament: PhotoOrnamentData | null;
+  adminTestMode: boolean;
+  hasOpenedGift: boolean;
   onBackFromOrnament: () => void;
   onResetView: () => void;
   onFindNext: () => void;
   onShakeTree: () => void;
+  onSpinTree: () => void;
   onOpenQR: () => void;
-}
-
-/**
- * Lightweight Web Audio festive celesta + cozy fireplace crackle ambience toggle.
- */
-function useFestiveAmbience() {
-  const [playing, setPlaying] = useState(false);
-  const ctxRef = useRef<AudioContext | null>(null);
-  const timerRef = useRef<number | null>(null);
-  const stepRef = useRef(0);
-
-  const toggle = () => {
-    if (!ctxRef.current) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      ctxRef.current = new AudioCtx();
-    }
-    const ctx = ctxRef.current;
-    if (ctx.state === 'suspended') ctx.resume();
-
-    if (playing) {
-      if (timerRef.current) window.clearInterval(timerRef.current);
-      timerRef.current = null;
-      setPlaying(false);
-      return;
-    }
-
-    const notes = [76, 76, 76, 0, 76, 76, 76, 0, 76, 79, 72, 74, 76, 0, 0, 0, 77, 77, 77, 77, 77, 76, 76, 76, 79, 79, 77, 74, 72, 0, 0, 0];
-    setPlaying(true);
-    timerRef.current = window.setInterval(() => {
-      const midi = notes[stepRef.current % notes.length];
-      stepRef.current++;
-      if (!midi || !ctxRef.current) return;
-      const now = ctxRef.current.currentTime;
-      const osc = ctxRef.current.createOscillator();
-      const gain = ctxRef.current.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), now);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.055, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
-      osc.connect(gain);
-      gain.connect(ctxRef.current.destination);
-      osc.start(now);
-      osc.stop(now + 1.3);
-    }, 360);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) window.clearInterval(timerRef.current);
-      ctxRef.current?.close();
-    };
-  }, []);
-
-  return { playing, toggle };
+  onOpenAdmin: () => void;
 }
 
 export const MobileHUD: React.FC<MobileHUDProps> = ({
   ready,
-  discoveredCount,
-  totalCount,
   selectedOrnament,
+  adminTestMode,
+  hasOpenedGift,
   onBackFromOrnament,
   onResetView,
   onFindNext,
   onShakeTree,
+  onSpinTree,
   onOpenQR,
+  onOpenAdmin,
 }) => {
-  const [showHint, setShowHint] = useState(true);
   const [progress, setProgress] = useState(24);
-  const { playing, toggle } = useFestiveAmbience();
+  const [musicOn, setMusicOn] = useState(audioEngine.musicEnabled);
+  const [trainOn, setTrainOn] = useState(audioEngine.trainEnabled);
+  const [musicVol, setMusicVol] = useState(Math.round(audioEngine.musicVolume * 100));
+  const [trainVol, setTrainVol] = useState(Math.round(audioEngine.trainVolume * 100));
+  const [showAudioMixer, setShowAudioMixer] = useState(false);
+
+  useEffect(() => {
+    const unsub = audioEngine.subscribe(() => {
+      setMusicOn(audioEngine.musicEnabled);
+      setTrainOn(audioEngine.trainEnabled);
+    });
+    const onFirstGesture = () => {
+      audioEngine.tryAutoStartAmbience();
+      window.removeEventListener('pointerdown', onFirstGesture);
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    return () => {
+      unsub();
+      window.removeEventListener('pointerdown', onFirstGesture);
+    };
+  }, []);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -91,22 +73,20 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
     return () => window.clearInterval(id);
   }, [ready]);
 
-  useEffect(() => {
-    if (!ready) return;
-    const t = window.setTimeout(() => setShowHint(false), 4200);
-    return () => window.clearTimeout(t);
-  }, [ready]);
-
   return (
     <>
-      {/* Subtle Initial Loading Screen with Progress Bar */}
+      {/* Subtle Initial Loading Screen */}
       <div
         className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#140d0a] transition-opacity duration-700 ${
           ready ? 'pointer-events-none opacity-0' : 'opacity-100'
         }`}
       >
-        <p className="font-serif text-2xl tracking-wide text-[#f0d18c]">ჩვენი 3D ნაძვის ხე</p>
-        <p className="mt-1 text-xs text-[#e6d6bc]/70">ინთება ბუხარი და ნაძვის ხის განათებები...</p>
+        <p className="font-serif-ka text-2xl tracking-wide text-[#f0d18c]">
+          ჩვენი 3D ნაძვის ხე
+        </p>
+        <p className="mt-1 text-xs text-[#e6d6bc]/70">
+          ინთება ბუხარი, ნაძვის ხის განათებები და საჩუქრები...
+        </p>
         <div className="mt-5 h-1 w-44 overflow-hidden rounded-full bg-white/10">
           <div
             className="h-full rounded-full bg-gradient-to-r from-[#d4a34a] to-[#ffe4a0] transition-all duration-300"
@@ -115,91 +95,214 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
         </div>
       </div>
 
-      {/* Discreet Top Bar */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#f0d18c]/20 bg-[#180f0c]/60 px-3.5 py-1.5 backdrop-blur-md">
-          <span className="text-xs font-medium text-[#f5ead4]">მოგონებები</span>
-          <span className="text-xs font-semibold text-[#f0d18c]">
-            {discoveredCount} / {totalCount}
+      {/* Top Bar — Clean QR Gift Prompt on Left (Memories badge removed!) + Controls on Right */}
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        {/* Clear QR Entry Gift Prompt */}
+        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#f0d18c]/35 bg-[#180f0c]/72 px-3.5 py-2 backdrop-blur-xl shadow-lg max-w-[62vw] sm:max-w-none">
+          <Gift className="h-4 w-4 text-[#f0d18c] shrink-0 animate-bounce" />
+          <span className="text-[11px] sm:text-xs font-semibold text-[#f7f0e2] truncate">
+            {adminTestMode
+              ? 'ადმინ ტესტ-რეჟიმი • გახსენი ნებისმიერი საჩუქარი!'
+              : hasOpenedGift
+              ? 'დაათვალიერე ნაძვის ხე, სათამაშოები და მატარებელი ✨'
+              : 'გახსენი ნებისმიერი საჩუქარი და მოიგე პრიზი!'}
           </span>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Holiday Music Toggle */}
           <button
-            onClick={toggle}
-            aria-label="Toggle festive ambience"
-            className={`flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition ${
-              playing
-                ? 'border-[#f0d18c]/60 bg-[#f0d18c]/20 text-[#f5d896]'
-                : 'border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f5ead4]/85 hover:bg-[#180f0c]/80'
+            onClick={() => setMusicOn(audioEngine.toggleMusic())}
+            aria-label="საახალწლო მუსიკა"
+            title="საახალწლო მუსიკა"
+            className={`flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-xl transition cursor-pointer ${
+              musicOn
+                ? 'border-[#f0d18c]/60 bg-[#f0d18c]/25 text-[#f5d896]'
+                : 'border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f5ead4]/85 hover:bg-[#180f0c]/85'
             }`}
           >
-            {playing ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            {musicOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
 
+          {/* Moving Train Sound Toggle */}
+          <button
+            onClick={() => setTrainOn(audioEngine.toggleTrain())}
+            aria-label="მატარებლის ხმა"
+            title="მატარებლის ხმა"
+            className={`flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-xl transition cursor-pointer ${
+              trainOn
+                ? 'border-emerald-300/60 bg-emerald-400/25 text-emerald-200'
+                : 'border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f5ead4]/85 hover:bg-[#180f0c]/85'
+            }`}
+          >
+            <TrainFront className="h-4 w-4" />
+          </button>
+
+          {/* Audio Volume Mixer Popover Toggle */}
+          <button
+            onClick={() => setShowAudioMixer((v) => !v)}
+            aria-label="ხმის რეგულაცია"
+            title="მუსიკის და მატარებლის ხმის რეგულაცია"
+            className={`flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-xl transition cursor-pointer ${
+              showAudioMixer
+                ? 'border-[#f0d18c]/70 bg-[#f0d18c]/25 text-[#f5d896]'
+                : 'border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f5ead4]/85 hover:bg-[#180f0c]/85'
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
+
+          {/* 360° Tree Spin */}
+          <button
+            onClick={onSpinTree}
+            aria-label="დააბზრიალე ნაძვის ხე 360°"
+            title="დააბზრიალე ნაძვის ხე 360°"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#f0d18c]/25 bg-[#180f0c]/60 text-[#f0d18c] backdrop-blur-xl transition hover:bg-[#180f0c]/85 active:scale-90 cursor-pointer"
+          >
+            <RotateCw className="h-4 w-4" />
+          </button>
+
+          {/* Shake Tree */}
           <button
             onClick={onShakeTree}
-            aria-label="Shake Christmas tree"
+            aria-label="შეარყიე ნაძვის ხე"
             title="შეარყიე ნაძვის ხე"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#9ce0ad] backdrop-blur-md transition hover:bg-[#180f0c]/80 active:scale-90"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full border border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#9ce0ad] backdrop-blur-xl transition hover:bg-[#180f0c]/85 active:scale-90 cursor-pointer"
           >
             <TreePine className="h-4 w-4" />
           </button>
 
+          {/* Discover Next Ornament */}
           <button
             onClick={onFindNext}
-            aria-label="Discover next ornament"
+            aria-label="იპოვე სათამაშო"
             title="იპოვე სათამაშო"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f0d18c] backdrop-blur-md transition hover:bg-[#180f0c]/80"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f0d18c] backdrop-blur-xl transition hover:bg-[#180f0c]/85 cursor-pointer"
           >
             <Sparkles className="h-4 w-4" />
           </button>
 
+          {/* Reset Camera View */}
           <button
             onClick={onResetView}
-            aria-label="Reset camera view"
+            aria-label="სრული ხედი"
             title="სრული ხედი"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f5ead4]/85 backdrop-blur-md transition hover:bg-[#180f0c]/80"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full border border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f5ead4]/85 backdrop-blur-xl transition hover:bg-[#180f0c]/85 cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
           </button>
 
+          {/* Printable A4 QR Poster */}
           <button
             onClick={onOpenQR}
-            aria-label="Open printable QR poster"
-            title="დასაბეჭდი QR კოდი"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f5ead4]/85 backdrop-blur-md transition hover:bg-[#180f0c]/80"
+            aria-label="დასაბეჭდი A4 QR კოდი"
+            title="დასაბეჭდი A4 QR კოდი"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#f0d18c]/20 bg-[#180f0c]/60 text-[#f5ead4]/85 backdrop-blur-xl transition hover:bg-[#180f0c]/85 cursor-pointer"
           >
             <QrCode className="h-4 w-4" />
           </button>
         </div>
       </header>
 
-      {/* Subtle First-Load Ambient Hint (fades out after 4s) */}
-      {!selectedOrnament && (
-        <div
-          className={`pointer-events-none fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#f0d18c]/25 bg-[#180f0c]/70 px-4 py-2 text-xs text-[#f5ead4] backdrop-blur-md transition-all duration-700 ${
-            showHint && ready ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
-          }`}
-        >
-          შეეხე ნებისმიერ სათამაშოს მეგობრის ფოტოს სანახავად
+      {/* Collapsible Audio Volume Mixer Popover (Music + Train Volume Sliders) */}
+      {showAudioMixer && (
+        <div className="fixed right-3.5 top-[calc(max(0.75rem,env(safe-area-inset-top))+3rem)] z-30 w-64 rounded-2xl border border-[#f0d18c]/35 bg-[#150e0b]/90 p-3.5 text-[#f7f0e2] shadow-2xl backdrop-blur-xl space-y-3">
+          <div className="flex items-center justify-between text-[11px] font-bold text-[#f0d18c]">
+            <span>ხმის რეგულაცია</span>
+            <button
+              onClick={() => setShowAudioMixer(false)}
+              className="text-[#f5ead4]/60 hover:text-white cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+
+          {/* Christmas Music Volume */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="flex items-center gap-1.5 text-[#f5ead4]/90">
+                <Volume2 className="h-3.5 w-3.5 text-[#f0d18c]" />
+                <span>მუსიკა</span>
+              </span>
+              <span className="font-mono text-[10px] text-[#f0d18c]">{musicVol}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={musicVol}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setMusicVol(v);
+                audioEngine.setMusicVolume(v / 100);
+                if (v > 0 && !musicOn) {
+                  setMusicOn(audioEngine.toggleMusic(true));
+                } else if (v === 0 && musicOn) {
+                  setMusicOn(audioEngine.toggleMusic(false));
+                }
+              }}
+              className="w-full accent-[#f0d18c] cursor-pointer h-1.5"
+            />
+          </div>
+
+          {/* Train Chugging Volume */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="flex items-center gap-1.5 text-[#f5ead4]/90">
+                <TrainFront className="h-3.5 w-3.5 text-emerald-300" />
+                <span>მატარებელი</span>
+              </span>
+              <span className="font-mono text-[10px] text-emerald-300">{trainVol}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={trainVol}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setTrainVol(v);
+                audioEngine.setTrainVolume(v / 100);
+                if (v > 0 && !trainOn) {
+                  setTrainOn(audioEngine.toggleTrain(true));
+                } else if (v === 0 && trainOn) {
+                  setTrainOn(audioEngine.toggleTrain(false));
+                }
+              }}
+              className="w-full accent-emerald-400 cursor-pointer h-1.5"
+            />
+          </div>
         </div>
       )}
 
+      {/* Bottom-Right Discreet Visible Admin Panel Button */}
+      <button
+        type="button"
+        onClick={onOpenAdmin}
+        aria-label="ადმინ პანელი"
+        title="ადმინ პანელი"
+        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3.5 z-30 inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/30 bg-[#180f0c]/75 px-3.5 py-2 text-xs font-bold text-[#f0d18c] backdrop-blur-xl shadow-lg hover:bg-[#f0d18c] hover:text-[#18100d] transition-colors cursor-pointer"
+      >
+        <ShieldCheck className="h-3.5 w-3.5" />
+        <span>ადმინი</span>
+      </button>
+
       {/* Minimal Floating "Back" Pill When Inspecting a Revealed Crystal Ornament */}
       {selectedOrnament && (
-        <div className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#f0d18c]/35 bg-[#180f0c]/80 px-4 py-2 shadow-2xl backdrop-blur-md">
+        <div className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#f0d18c]/35 bg-[#180f0c]/82 px-4 py-2 shadow-2xl backdrop-blur-xl">
           <button
             onClick={onBackFromOrnament}
-            className="flex items-center gap-1.5 rounded-full bg-[#f0d18c]/15 px-3 py-1 text-xs font-medium text-[#f5d896] transition hover:bg-[#f0d18c]/25"
+            className="flex items-center gap-1.5 rounded-full bg-[#f0d18c]/15 px-3 py-1 text-xs font-medium text-[#f5d896] transition hover:bg-[#f0d18c]/25 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>უკან</span>
           </button>
-          <span className="text-xs font-medium text-[#f7f0e2]">{selectedOrnament.title}</span>
+          <span className="text-xs font-medium text-[#f7f0e2]">
+            {selectedOrnament.title}
+          </span>
           <button
             onClick={onFindNext}
-            className="rounded-full border border-[#f0d18c]/25 px-2.5 py-1 text-[11px] text-[#f0d18c] transition hover:bg-[#f0d18c]/15"
+            className="rounded-full border border-[#f0d18c]/25 px-2.5 py-1 text-[11px] text-[#f0d18c] transition hover:bg-[#f0d18c]/15 cursor-pointer"
           >
             შემდეგი →
           </button>
