@@ -112,22 +112,22 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
         </div>
       </div>
 
-      {/* Marketing-Polished Welcome Intro Card on Entry (Shown Once Per Session) */}
+      {/* Marketing-Polished Welcome Intro Card on Entry (Same Emerald Dialog Style) */}
       {ready && showWelcomeIntro && !hasOpenedGift && (
         <div
           onClick={dismissWelcome}
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#090d0b]/45 backdrop-blur-[3px] px-4 py-6"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#070b09]/48 backdrop-blur-[3px] px-4 py-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-[1.85rem] border border-[#f0d18c]/40 bg-gradient-to-b from-[#17241d]/95 via-[#101814]/96 to-[#0a100d]/98 p-6 text-center shadow-[0_30px_90px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,240,200,0.16)] space-y-4"
+            className="relative w-full max-w-sm rounded-[1.85rem] border border-[#f0d18c]/30 bg-gradient-to-b from-[#17211c]/92 via-[#101613]/95 to-[#090d0b]/96 p-6 text-center shadow-[0_32px_96px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,240,200,0.14)] space-y-4"
           >
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/40 bg-[#f0d18c]/15 px-3.5 py-1 text-[11px] font-extrabold text-[#ffe39c] tracking-wide">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/35 bg-[#f0d18c]/12 px-3.5 py-1 text-[11px] font-extrabold text-[#ffe39c] tracking-wide">
               <Sparkles className="h-3.5 w-3.5" />
               <span>საახალწლო სიურპრიზი გელოდება</span>
             </div>
 
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#f0d18c]/35 bg-gradient-to-br from-[#f0d18c]/25 to-[#c99b44]/10 text-4xl shadow-[0_0_32px_rgba(240,209,140,0.3)]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#f0d18c]/30 bg-gradient-to-br from-[#f0d18c]/20 to-[#c99b44]/10 text-4xl shadow-[0_0_32px_rgba(240,209,140,0.28)]">
               🎁
             </div>
 
@@ -136,8 +136,12 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
             </h2>
 
             <p className="text-xs sm:text-sm leading-relaxed text-[#e6d9c3]/85">
-              აირჩიე ნებისმიერი საჩუქრის ყუთი ჩვენი 3D ნაძვის ხის ძირას, გამოსცადე საახალწლო იღბალი და წაიღე რეალური პრიზი ადგილზევე ✨
+              აირჩიე სასურველი საჩუქრის ყუთი ჩვენი 3D ნაძვის ხის ძირას, გამოსცადე საახალწლო იღბალი და მოიგე რეალური პრიზი ადგილზევე ✨
             </p>
+
+            <div className="rounded-2xl border border-amber-300/30 bg-amber-400/10 px-3.5 py-2.5 text-[11px] sm:text-xs font-semibold leading-relaxed text-[#fde6a8]">
+              ⚠️ გაითვალისწინეთ: ერთი დასკანერებით მხოლოდ ერთი საჩუქრის ყუთის არჩევისა და გახსნის შესაძლებლობა გაქვთ — აირჩიეთ ყურადღებით!
+            </div>
 
             <button
               type="button"
