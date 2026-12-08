@@ -21,8 +21,6 @@ interface MobileHUDProps {
   selectedOrnament: PhotoOrnamentData | null;
   adminTestMode: boolean;
   hasOpenedGift: boolean;
-  remainingPrizes: number;
-  totalPrizes: number;
   onBackFromOrnament: () => void;
   onResetView: () => void;
   onFindNext: () => void;
@@ -37,8 +35,6 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
   selectedOrnament,
   adminTestMode,
   hasOpenedGift,
-  remainingPrizes,
-  totalPrizes,
   onBackFromOrnament,
   onResetView,
   onFindNext,
@@ -338,22 +334,6 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
                 }
               }}
               className="w-full accent-emerald-400 cursor-pointer h-1.5"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Bottom-Left Live Prize Progress Pill (Shows remaining real prizes without exposing which box was opened!) */}
-      {!selectedOrnament && totalPrizes > 0 && (
-        <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3.5 z-30 flex items-center gap-2 rounded-full border border-[#f0d18c]/30 bg-[#180f0c]/75 px-3 py-2 text-[11px] sm:text-xs font-bold text-[#f7efe0] backdrop-blur-xl shadow-lg">
-          <Gift className="h-3.5 w-3.5 text-[#f0d18c] shrink-0" />
-          <span>
-            დარჩა <strong className="text-[#ffe39c]">{remainingPrizes}</strong> / {totalPrizes}
-          </span>
-          <div className="hidden xs:block sm:block h-1.5 w-12 overflow-hidden rounded-full bg-white/15">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#f0d18c] to-[#34d399] transition-all duration-500"
-              style={{ width: `${Math.round((remainingPrizes / totalPrizes) * 100)}%` }}
             />
           </div>
         </div>

@@ -158,11 +158,6 @@ export const App: React.FC = () => {
   const allowedOpens = currentDevice?.allowedOpens ?? 1;
   const opensUsed = currentDevice?.opensUsed ?? (currentDevice?.hasOpenedGift ? 1 : 0);
   const effectiveLocked = adminTestMode ? false : opensUsed >= allowedOpens;
-  const totalPrizes = appState.prizes.reduce((s, p) => s + p.totalStock, 0);
-  const remainingPrizes = appState.prizes.reduce(
-    (s, p) => s + Math.max(0, p.totalStock - p.wonCount),
-    0
-  );
 
   const handleSelectOrnament = (orn: PhotoOrnamentData | null) => {
     setSelectedOrnament(orn);
@@ -378,8 +373,6 @@ export const App: React.FC = () => {
         selectedOrnament={selectedOrnament}
         adminTestMode={adminTestMode}
         hasOpenedGift={effectiveLocked}
-        remainingPrizes={remainingPrizes}
-        totalPrizes={totalPrizes}
         onBackFromOrnament={() => setSelectedOrnament(null)}
         onResetView={() => setResetSignal((s) => s + 1)}
         onFindNext={() => setFindNextSignal((s) => s + 1)}
