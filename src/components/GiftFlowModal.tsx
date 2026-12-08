@@ -35,9 +35,20 @@ type FlowStep =
   | 'focus'
   | 'confirm1'
   | 'confirm2'
+  | 'tap_to_open'
   | 'opening'
   | 'emerge'
   | 'details';
+
+function triggerHaptic(pattern: number | number[]) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore on browsers without vibration API
+  }
+}
 
 export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
   gift,
@@ -51,7 +62,10 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
   onSpinTree,
 }) => {
   const [step, setStep] = useState<FlowStep>('focus');
-  const [chestPhase, setChestPhase] = useState<'closed' | 'opening' | 'open'>('closed');
+  const [chestPhase, setChestPhase] = useState<'closed' | 'tapping' | 'opening' | 'open'>('closed');
+  const [tapCount, setTapCount] = useState(0);
+  const [requiredTaps, setRequiredTaps] = useState(3);
+  const [tapPulse, setTapPulse] = useState(0);
   const [outcome, setOutcome] = useState<DrawOutcome | null>(null);
   const [prankRevealed, setPrankRevealed] = useState(false);
   const [claimDecision, setClaimDecision] = useState<'pending' | 'claimed' | 'declined'>('pending');
@@ -68,6 +82,9 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
     setPrankRevealed(false);
     setClaimDecision('pending');
     setChestPhase('closed');
+    setTapCount(0);
+    setTapPulse(0);
+    setRequiredTaps(3 + Math.floor(Math.random() * 2)); // 3 or 4 taps per box!
     if (hasAlreadyOpened) {
       setStep('locked');
       setOutcome(previousOutcome || null);
@@ -81,32 +98,50 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
 
   if (!gift) return null;
 
-  // Dramatic 3D Hinged Gift Chest Opening:
-  // 1) Lid swings wide open -> Blinding golden light pours upward
-  // 2) Prize rises directly out of the golden light (no white background!)
-  // 3) User taps "დეტალების ნახვა" to open the location & pickup directions panel
-  const startHingedChestOpen = () => {
+  // Enter interactive tap-to-open stage (box does NOT open by itself!)
+  const startTapToOpen = () => {
+    setTapCount(0);
+    setTapPulse(0);
+    setRequiredTaps(3 + Math.floor(Math.random() * 2)); // 3 or 4 taps
+    setChestPhase('tapping');
+    setStep('tap_to_open');
+  };
+
+  // Handle each user tap on the 3D chest: tactile phone vibration + 3D jolt + lid peek
+  const handleChestTap = () => {
+    if (step !== 'tap_to_open') return;
+    const next = tapCount + 1;
+    setTapCount(next);
+    setTapPulse((p) => p + 1);
+    audioEngine.playGiftShake(next);
+
+    if (next < requiredTaps) {
+      // Escalating pleasant haptic pulse on phone
+      const pattern =
+        next === 1 ? [28] : next === 2 ? [40, 24, 42] : [55, 28, 65];
+      triggerHaptic(pattern);
+      return;
+    }
+
+    // Final tap reached! Celebratory haptic burst -> Golden light pours out -> Prize emerges!
+    triggerHaptic([35, 25, 50, 25, 115]);
     setStep('opening');
-    setChestPhase('opening');
-    audioEngine.playGiftShake(2);
+    setChestPhase('open');
+    audioEngine.playTreeSpinWhoosh();
 
-    const t1 = window.setTimeout(() => {
-      setChestPhase('open');
-      audioEngine.playTreeSpinWhoosh();
-    }, 320);
-
-    const t2 = window.setTimeout(() => {
+    const tReveal = window.setTimeout(() => {
       const res = onConfirmDraw();
       setOutcome(res);
       if (res.type === 'win') {
         audioEngine.playWinFanfare();
+        triggerHaptic([45, 30, 80]);
       } else {
         audioEngine.playPrankChime();
       }
       setStep('emerge');
-    }, 1250);
+    }, 1150);
 
-    timersRef.current.push(t1, t2);
+    timersRef.current.push(tReveal);
   };
 
   return (
@@ -257,7 +292,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                   უკან დაბრუნება
                 </button>
                 <button
-                  onClick={startHingedChestOpen}
+                  onClick={startTapToOpen}
                   className="flex-1 py-3 rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 text-[#18100d] text-sm font-extrabold shadow-[0_0_32px_rgba(251,191,36,0.5)] cursor-pointer"
                 >
                   კი, გავხსნათ!
@@ -266,15 +301,18 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
             </motion.div>
           )}
 
-          {/* STEP 4 & 5: 3D HINGED CHEST OPENS -> GOLDEN LIGHT -> PRIZE RISES OUT OF THE LIGHT! */}
-          {(step === 'opening' || step === 'emerge') && (
+          {/* STEP 4, 5 & 6: TAP 3-4 TIMES (WITH HAPTIC VIBRATION) -> GOLDEN LIGHT -> PRIZE RISES! */}
+          {(step === 'tap_to_open' || step === 'opening' || step === 'emerge') && (
             <div className="space-y-4 py-2">
               <div className="relative">
-                {/* Keep the open glowing 3D chest alive right under the rising prize! */}
+                {/* Interactive 3D Hinged Chest — user taps 3-4 times to crack it open! */}
                 <GiftChest3D
                   boxColor={gift.boxColor}
                   ribbonColor={gift.ribbonColor}
                   phase={chestPhase}
+                  tapProgress={requiredTaps > 0 ? tapCount / requiredTaps : 0}
+                  tapPulse={tapPulse}
+                  onClick={step === 'tap_to_open' ? handleChestTap : undefined}
                 />
 
                 {/* Subtle twinkling 4-point sparkles */}
@@ -337,6 +375,30 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                   </motion.div>
                 )}
               </div>
+
+              {step === 'tap_to_open' && (
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={handleChestTap}
+                    className="w-full py-3.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 text-[#18100d] font-extrabold text-sm shadow-[0_0_28px_rgba(251,191,36,0.45)] active:scale-95 transition cursor-pointer"
+                  >
+                    👆 შეეხე ყუთს გასახსნელად ({tapCount} / {requiredTaps})
+                  </button>
+                  <div className="flex items-center justify-center gap-2">
+                    {Array.from({ length: requiredTaps }, (_, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-2.5 rounded-full transition-all duration-300 ${
+                          idx < tapCount
+                            ? 'w-7 bg-gradient-to-r from-amber-300 to-yellow-200 shadow-[0_0_12px_rgba(253,224,71,0.85)]'
+                            : 'w-2.5 bg-white/20'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {step === 'opening' && (
                 <div className="font-serif-ka text-lg font-bold text-[#f5d896] animate-pulse">

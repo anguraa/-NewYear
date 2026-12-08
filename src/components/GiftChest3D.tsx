@@ -4,25 +4,39 @@ import * as THREE from 'three';
 interface GiftChest3DProps {
   boxColor: string;
   ribbonColor: string;
-  phase: 'closed' | 'opening' | 'open';
+  phase: 'closed' | 'tapping' | 'opening' | 'open';
+  tapProgress?: number; // 0..1 glow/lid peek buildup across 3-4 taps
+  tapPulse?: number; // increments on every user tap to trigger physical 3D jolt
   onClick?: () => void;
 }
 
 /**
  * Real Three.js 3D Hinged Gift Box / Luxury Holiday Chest:
- * - Back-hinged 3D lid swings open dramatically
- * - Blinding golden-white light pours upward from inside the open chest
- * - Sparkling 4-point star particles float upward into the emerald-gold glow
+ * - Reacts to every user tap with a tactile 3D jolt, lid peek & leaking golden light
+ * - On final tap: back-hinged 3D lid swings open dramatically & blazing golden light pours upward
  */
 export const GiftChest3D: React.FC<GiftChest3DProps> = ({
   boxColor,
   ribbonColor,
   phase,
+  tapProgress = 0,
+  tapPulse = 0,
   onClick,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const tapProgressRef = useRef(tapProgress);
+  tapProgressRef.current = tapProgress;
+  const joltRef = useRef(0);
+  const prevPulseRef = useRef(tapPulse);
+
+  useEffect(() => {
+    if (tapPulse !== prevPulseRef.current) {
+      prevPulseRef.current = tapPulse;
+      joltRef.current = 1.0;
+    }
+  }, [tapPulse]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -232,19 +246,61 @@ export const GiftChest3D: React.FC<GiftChest3DProps> = ({
       const dt = Math.min(0.05, clock.getDelta());
       const t = clock.getElapsedTime();
       const curPhase = phaseRef.current;
+      const prog = tapProgressRef.current;
+
+      // Decay tactile tap jolt smoothly
+      if (joltRef.current > 0.001) {
+        joltRef.current = Math.max(0, joltRef.current - dt * 4.2);
+      }
+      const jolt = joltRef.current;
 
       if (curPhase === 'closed') {
         chestGroup.position.y = Math.sin(t * 2.4) * 0.05;
         chestGroup.rotation.y = Math.sin(t * 0.7) * 0.18;
+        chestGroup.rotation.z += (0 - chestGroup.rotation.z) * 0.15;
+        chestGroup.scale.setScalar(1);
         lidPivot.rotation.x += (0 - lidPivot.rotation.x) * 0.12;
         innerLight.intensity += (0.2 - innerLight.intensity) * 0.1;
         coreMat.opacity += (0 - coreMat.opacity) * 0.1;
         beamMat.opacity += (0 - beamMat.opacity) * 0.1;
         sparkMat.opacity += (0.15 - sparkMat.opacity) * 0.1;
+      } else if (curPhase === 'tapping') {
+        // Tactile tap-to-open: chest bounces/wiggles on each tap, lid peeks slightly, golden glow leaks out!
+        const hop = Math.sin(jolt * Math.PI) * 0.18;
+        const wiggle = Math.sin(jolt * Math.PI * 3) * 0.16 * jolt;
+        const squash = 1 + Math.sin(jolt * Math.PI) * 0.07;
+
+        chestGroup.position.y = hop;
+        chestGroup.rotation.y = Math.sin(t * 1.1) * 0.12 + wiggle * 0.7;
+        chestGroup.rotation.z = wiggle;
+        chestGroup.scale.set(squash, 1 / Math.sqrt(squash), squash);
+
+        // Lid peeks slightly open as taps build up, plus pops a bit on each tap!
+        const targetLidPeek = -(prog * 0.24 + jolt * 0.18);
+        lidPivot.rotation.x += (targetLidPeek - lidPivot.rotation.x) * 0.22;
+
+        const targetLeakGlow = 0.6 + prog * 4.5 + jolt * 3.0;
+        innerLight.intensity += (targetLeakGlow - innerLight.intensity) * 0.18;
+        coreMat.opacity += (Math.min(0.85, prog * 0.65 + jolt * 0.35) - coreMat.opacity) * 0.18;
+        beamMat.opacity += (Math.min(0.24, prog * 0.14 + jolt * 0.12) - beamMat.opacity) * 0.18;
+        sparkMat.opacity += (0.25 + prog * 0.55 - sparkMat.opacity) * 0.15;
+
+        const arr = sparkGeo.attributes.position.array as Float32Array;
+        for (let i = 0; i < sparkCount; i++) {
+          arr[i * 3 + 1] += dt * (0.45 + prog * 0.6 + jolt * 0.9);
+          if (arr[i * 3 + 1] > 2.6) {
+            arr[i * 3] = (Math.random() - 0.5) * 1.1;
+            arr[i * 3 + 1] = 0.65;
+            arr[i * 3 + 2] = (Math.random() - 0.5) * 0.9;
+          }
+        }
+        sparkGeo.attributes.position.needsUpdate = true;
       } else {
         // Dramatic hinged lid swing wide open + blazing golden light pouring out!
         chestGroup.position.y += (0 - chestGroup.position.y) * 0.12;
         chestGroup.rotation.y += (-0.28 - chestGroup.rotation.y) * 0.08;
+        chestGroup.rotation.z += (0 - chestGroup.rotation.z) * 0.15;
+        chestGroup.scale.setScalar(1);
         lidPivot.rotation.x += (-1.72 - lidPivot.rotation.x) * 0.095;
 
         const targetGlow = curPhase === 'open' ? 11.5 : 8.5;
