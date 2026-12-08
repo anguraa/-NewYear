@@ -1,5 +1,11 @@
-import { EXACT_COPY, INITIAL_PRIZES, TARGET_QR_URL } from '../data/holidayData';
+import {
+  EXACT_COPY,
+  INITIAL_BLUFF_OUTCOMES,
+  INITIAL_PRIZES,
+  TARGET_QR_URL,
+} from '../data/holidayData';
 import { DeviceRecord, DrawOutcome, HolidayAppState } from '../types/holiday';
+import { pushCloudState } from './cloudSync';
 
 const STATE_KEY = 'qr_holiday_state_v1';
 const DEVICE_KEY = 'qr_holiday_device_id_v1';
@@ -33,9 +39,11 @@ export function getDefaultState(): HolidayAppState {
     totalQrScans: 0,
     winProbability: 22,
     prizes: INITIAL_PRIZES.map((p) => ({ ...p })),
+    bluffOutcomes: INITIAL_BLUFF_OUTCOMES.map((b) => ({ ...b })),
     devices: {},
     qrTargetUrl: TARGET_QR_URL,
     locationNote: EXACT_COPY.locationDotSeparated,
+    updatedAt: Date.now(),
   };
 }
 
@@ -93,6 +101,8 @@ export function loadAppState(): HolidayAppState {
       ...getDefaultState(),
       ...parsed,
       prizes: migratedPrizes,
+      bluffOutcomes:
+        parsed.bluffOutcomes?.length ? parsed.bluffOutcomes : INITIAL_BLUFF_OUTCOMES.map((b) => ({ ...b })),
       locationNote: migratedLocation,
       devices: parsed.devices || {},
     };
@@ -101,8 +111,12 @@ export function loadAppState(): HolidayAppState {
   }
 }
 
-export function saveAppState(state: HolidayAppState) {
-  localStorage.setItem(STATE_KEY, JSON.stringify(state));
+export function saveAppState(state: HolidayAppState, syncCloud = true) {
+  const stamped: HolidayAppState = { ...state, updatedAt: Date.now() };
+  localStorage.setItem(STATE_KEY, JSON.stringify(stamped));
+  if (syncCloud) {
+    void pushCloudState(stamped);
+  }
 }
 
 export function recordDeviceVisit(state: HolidayAppState, deviceId: string): HolidayAppState {
@@ -189,36 +203,31 @@ export function executeGiftDraw(
       timestamp: now,
     };
   } else {
-    // Distribute evenly across the 4 playful non-prize outcomes
-    const nonPrizeRoll = Math.floor(Math.random() * 4);
-    if (nonPrizeRoll === 0) {
+    // Rotate infinitely across all configured Bluff / Joke / Prank outcomes (editable in Admin Panel!)
+    const pool =
+      state.bluffOutcomes && state.bluffOutcomes.length > 0
+        ? state.bluffOutcomes
+        : INITIAL_BLUFF_OUTCOMES;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+
+    if (picked.revealText) {
       outcome = {
         type: 'prank',
-        headline: 'სიურპრიზი... 👀',
-        message: EXACT_COPY.prankInitial,
-        prankReveal: EXACT_COPY.prankReveal,
-        timestamp: now,
-      };
-    } else if (nonPrizeRoll === 1) {
-      outcome = {
-        type: 'loss1',
-        headline: 'ამჯერად არ გაგიმართლა ✨',
-        message: EXACT_COPY.loss1,
-        timestamp: now,
-      };
-    } else if (nonPrizeRoll === 2) {
-      outcome = {
-        type: 'loss2',
-        headline: 'ეჰ, გათამაშებები... 😅',
-        message: EXACT_COPY.loss2,
+        headline: picked.headline,
+        message: picked.message,
+        prankButtonText: picked.revealButtonText || 'ნახე განაცხადის ნომერი',
+        prankReveal: picked.revealText,
+        prizeImages: picked.image ? [picked.image] : undefined,
+        allowTreeSpinAction: picked.allowTreeSpinAction,
         timestamp: now,
       };
     } else {
       outcome = {
-        type: 'loss3',
-        headline: 'სამაგიეროდ ნაძვის ხე გვაქვს! 🎄',
-        message: EXACT_COPY.loss3,
-        allowTreeSpinAction: true,
+        type: picked.allowTreeSpinAction ? 'loss3' : 'loss1',
+        headline: picked.headline,
+        message: picked.message,
+        prizeImages: picked.image ? [picked.image] : undefined,
+        allowTreeSpinAction: picked.allowTreeSpinAction,
         timestamp: now,
       };
     }

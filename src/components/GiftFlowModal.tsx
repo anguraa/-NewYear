@@ -390,9 +390,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                     {/* Golden Halo Aura Behind Rising Cutout Prize */}
                     <div className="absolute w-48 h-48 rounded-full bg-[radial-gradient(circle,rgba(255,232,140,0.62)_0%,rgba(255,196,72,0.22)_48%,transparent_72%)] blur-md" />
 
-                    {outcome.type === 'win' &&
-                    outcome.prizeImages &&
-                    outcome.prizeImages.length > 0 ? (
+                    {outcome.prizeImages && outcome.prizeImages.length > 0 ? (
                       <motion.div
                         animate={{ y: [0, -8, 0] }}
                         transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
@@ -402,7 +400,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                           <img
                             key={img}
                             src={img}
-                            alt={outcome.prizeName}
+                            alt={outcome.prizeName || outcome.headline}
                             className={`object-contain drop-shadow-[0_14px_28px_rgba(255,215,100,0.65)] ${
                               outcome.prizeImages!.length > 1
                                 ? 'max-h-32 max-w-[44%]'
@@ -486,7 +484,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                           className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-gradient-to-r from-[#f0d18c] to-[#c99b44] text-[#18100d] font-extrabold text-sm shadow-[0_8px_24px_rgba(240,209,140,0.35)] cursor-pointer"
                         >
                           <FileText className="w-4 h-4" />
-                          <span>ნახე განაცხადის ნომერი</span>
+                          <span>{outcome.prankButtonText || 'ნახე განაცხადის ნომერი'}</span>
                         </motion.button>
                       ) : (
                         <motion.div

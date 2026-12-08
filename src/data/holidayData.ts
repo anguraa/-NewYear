@@ -1,4 +1,5 @@
 import {
+  BluffOutcomeItem,
   BreakableOrnament,
   FriendOrnament,
   GiftHotspot,
@@ -88,6 +89,33 @@ export const INITIAL_PRIZES: PrizeItem[] = [
     totalStock: 2,
     wonCount: 0,
     weight: 7,
+  },
+];
+
+// Unlimited rotating bluff / joke / prank outcomes (editable in Admin Panel!)
+export const INITIAL_BLUFF_OUTCOMES: BluffOutcomeItem[] = [
+  {
+    id: 'bluff-prank-shetskveta',
+    headline: 'სიურპრიზი... 👀',
+    message: EXACT_COPY.prankInitial,
+    revealButtonText: 'ნახე განაცხადის ნომერი',
+    revealText: EXACT_COPY.prankReveal,
+  },
+  {
+    id: 'bluff-loss-18reg',
+    headline: 'ამჯერად არ გაგიმართლა ✨',
+    message: EXACT_COPY.loss1,
+  },
+  {
+    id: 'bluff-loss-raffle',
+    headline: 'ეჰ, გათამაშებები... 😅',
+    message: EXACT_COPY.loss2,
+  },
+  {
+    id: 'bluff-loss-spin',
+    headline: 'სამაგიეროდ ნაძვის ხე გვაქვს! 🎄',
+    message: EXACT_COPY.loss3,
+    allowTreeSpinAction: true,
   },
 ];
 

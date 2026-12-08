@@ -9,6 +9,16 @@ export interface PrizeItem {
   weight: number;
 }
 
+export interface BluffOutcomeItem {
+  id: string;
+  headline: string;
+  message: string;
+  revealButtonText?: string;
+  revealText?: string;
+  image?: string;
+  allowTreeSpinAction?: boolean;
+}
+
 export interface RoomGalleryItem {
   id: string;
   type: 'image' | 'video';
@@ -27,6 +37,7 @@ export interface DrawOutcome {
   claimStatus?: 'pending' | 'claimed' | 'declined';
   headline: string;
   message: string;
+  prankButtonText?: string;
   prankReveal?: string;
   allowTreeSpinAction?: boolean;
   timestamp: string;
@@ -83,7 +94,9 @@ export interface HolidayAppState {
   totalQrScans: number;
   winProbability: number;
   prizes: PrizeItem[];
+  bluffOutcomes: BluffOutcomeItem[];
   devices: Record<string, DeviceRecord>;
   qrTargetUrl: string;
   locationNote: string;
+  updatedAt?: number;
 }

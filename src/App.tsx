@@ -16,6 +16,7 @@ import {
   saveAppState,
   saveBrokenOrnaments,
 } from './lib/storageRepo';
+import { fetchCloudState, getCloudDbUrl } from './lib/cloudSync';
 import { audioEngine } from './lib/audioEngine';
 import { Experience } from './components/scene/Experience';
 import { MobileHUD } from './components/ui/MobileHUD';
@@ -62,12 +63,40 @@ export const App: React.FC = () => {
   const secretTapsRef = useRef<number[]>([]);
   const visitRecordedRef = useRef(false);
 
-  // Record QR scan on first mount
+  // Record QR scan on first mount + sync with Cloud DB if configured
   useEffect(() => {
     if (visitRecordedRef.current) return;
     visitRecordedRef.current = true;
-    setAppState((prev) => recordDeviceVisit(prev, deviceId));
+    const syncInit = async () => {
+      const remote = await fetchCloudState();
+      if (remote) {
+        setAppState((local) => {
+          const merged = (remote.updatedAt ?? 0) >= (local.updatedAt ?? 0) ? remote : local;
+          return recordDeviceVisit(merged, deviceId);
+        });
+      } else {
+        setAppState((prev) => recordDeviceVisit(prev, deviceId));
+      }
+    };
+    void syncInit();
   }, [deviceId]);
+
+  // Live cross-phone polling every 3.5s when Cloud DB URL is connected
+  useEffect(() => {
+    if (!getCloudDbUrl()) return;
+    const id = window.setInterval(async () => {
+      const remote = await fetchCloudState();
+      if (!remote) return;
+      setAppState((prev) => {
+        if ((remote.updatedAt ?? 0) > (prev.updatedAt ?? 0)) {
+          saveAppState(remote, false);
+          return remote;
+        }
+        return prev;
+      });
+    }, 3500);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Smartphone shake detection + Ctrl+Shift+A hidden admin shortcut
   useEffect(() => {
@@ -129,6 +158,11 @@ export const App: React.FC = () => {
   const allowedOpens = currentDevice?.allowedOpens ?? 1;
   const opensUsed = currentDevice?.opensUsed ?? (currentDevice?.hasOpenedGift ? 1 : 0);
   const effectiveLocked = adminTestMode ? false : opensUsed >= allowedOpens;
+  const totalPrizes = appState.prizes.reduce((s, p) => s + p.totalStock, 0);
+  const remainingPrizes = appState.prizes.reduce(
+    (s, p) => s + Math.max(0, p.totalStock - p.wonCount),
+    0
+  );
 
   const handleSelectOrnament = (orn: PhotoOrnamentData | null) => {
     setSelectedOrnament(orn);
@@ -344,6 +378,8 @@ export const App: React.FC = () => {
         selectedOrnament={selectedOrnament}
         adminTestMode={adminTestMode}
         hasOpenedGift={effectiveLocked}
+        remainingPrizes={remainingPrizes}
+        totalPrizes={totalPrizes}
         onBackFromOrnament={() => setSelectedOrnament(null)}
         onResetView={() => setResetSignal((s) => s + 1)}
         onFindNext={() => setFindNextSignal((s) => s + 1)}

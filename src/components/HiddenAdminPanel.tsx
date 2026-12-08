@@ -17,9 +17,12 @@ import {
   Upload,
   Sparkles,
   AlertTriangle,
+  Cloud,
+  Laugh,
 } from 'lucide-react';
 import { HolidayAppState } from '../types/holiday';
 import { removeImageBackgroundToPng } from '../lib/removeBgClient';
+import { getCloudDbUrl, pushCloudState, setCloudDbUrl } from '../lib/cloudSync';
 
 interface HiddenAdminPanelProps {
   isOpen: boolean;
@@ -64,6 +67,17 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
   const [newPrizeImage, setNewPrizeImage] = useState<string>('');
   const [processingBg, setProcessingBg] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+
+  // Bluff / Joke Gift Creator State
+  const [bluffHeadline, setBluffHeadline] = useState('');
+  const [bluffMessage, setBluffMessage] = useState('');
+  const [bluffBtnText, setBluffBtnText] = useState('');
+  const [bluffRevealText, setBluffRevealText] = useState('');
+  const [bluffImage, setBluffImage] = useState('');
+
+  // Shared Online Cloud DB Sync (Firebase Realtime DB URL)
+  const [cloudUrlInput, setCloudUrlInput] = useState(() => getCloudDbUrl());
+  const [cloudStatus, setCloudStatus] = useState<'idle' | 'saved' | 'error'>('idle');
 
   if (!isOpen) return null;
 
@@ -189,6 +203,61 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
     setNewPrizeStock(2);
     setNewPrizeWeight(15);
     setNewPrizeImage('');
+  };
+
+  const handleBluffPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setProcessingBg(true);
+    try {
+      const cleanPng = await removeImageBackgroundToPng(file);
+      setBluffImage(cleanPng);
+    } finally {
+      setProcessingBg(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleAddBluff = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bluffMessage.trim()) return;
+    onUpdateState({
+      ...state,
+      bluffOutcomes: [
+        ...(state.bluffOutcomes || []),
+        {
+          id: `bluff-${Date.now()}`,
+          headline: bluffHeadline.trim() || 'სიურპრიზი... 😅',
+          message: bluffMessage.trim(),
+          revealButtonText: bluffBtnText.trim() || undefined,
+          revealText: bluffRevealText.trim() || undefined,
+          image: bluffImage || undefined,
+        },
+      ],
+    });
+    setBluffHeadline('');
+    setBluffMessage('');
+    setBluffBtnText('');
+    setBluffRevealText('');
+    setBluffImage('');
+  };
+
+  const deleteBluff = (id: string) => {
+    onUpdateState({
+      ...state,
+      bluffOutcomes: (state.bluffOutcomes || []).filter((b) => b.id !== id),
+    });
+  };
+
+  const handleSaveCloudUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCloudDbUrl(cloudUrlInput);
+    if (!cloudUrlInput.trim()) {
+      setCloudStatus('idle');
+      return;
+    }
+    const ok = await pushCloudState(state);
+    setCloudStatus(ok ? 'saved' : 'error');
   };
 
   const totalWeight = state.prizes.reduce((s, p) => s + Math.max(1, p.weight ?? 15), 0);
@@ -598,10 +667,151 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                     disabled={processingBg || !newPrizeName.trim()}
                     className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#f0d18c] to-[#c99b44] hover:brightness-105 disabled:opacity-45 text-[#191416] text-xs font-extrabold cursor-pointer transition"
                   >
-                    + საჩუქრის დამატება
+                    + რეალური საჩუქრის დამატება
                   </button>
                 </form>
               </div>
+
+              {/* BLUFF / JOKE / PRANK GIFTS MANAGER (Unlimited Rotating Pool!) */}
+              <div className="p-5 rounded-2xl bg-white/5 border border-purple-300/20 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-bold text-purple-200">
+                    <Laugh className="w-4 h-4 text-purple-300" />
+                    <span>ბლეფი / სახუმარო საჩუქრები (უსასრულოდ ტრიალებს)</span>
+                  </div>
+                  <span className="text-[11px] text-white/55">
+                    არასდროს იწურება • ტრიალებს წაგებისას
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {(state.bluffOutcomes || []).map((b) => (
+                    <div
+                      key={b.id}
+                      className="flex items-start justify-between gap-3 p-3 rounded-xl bg-black/35 border border-white/10"
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        {b.image ? (
+                          <img
+                            src={b.image}
+                            alt={b.headline}
+                            className="w-10 h-10 rounded-lg object-contain bg-white/10 p-1 shrink-0"
+                          />
+                        ) : (
+                          <span className="text-lg shrink-0">🎭</span>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-purple-200">{b.headline}</div>
+                          <div className="text-[11px] text-white/80 mt-0.5">{b.message}</div>
+                          {b.revealText && (
+                            <div className="text-[10px] text-amber-200/80 mt-0.5">
+                              ღილაკი „{b.revealButtonText || 'ნახვა'}“ → {b.revealText}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => deleteBluff(b.id)}
+                        className="p-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 shrink-0 cursor-pointer"
+                        title="წაშლა"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <form
+                  onSubmit={handleAddBluff}
+                  className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-300/25 space-y-2.5"
+                >
+                  <div className="text-xs font-bold text-purple-200">
+                    + ახალი ბლეფი / სახუმარო საჩუქრის დამატება
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={bluffHeadline}
+                      onChange={(e) => setBluffHeadline(e.target.value)}
+                      placeholder="სათაური (მაგ. სიურპრიზი... 👀)"
+                      className="px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-purple-300"
+                    />
+                    <input
+                      type="text"
+                      value={bluffMessage}
+                      onChange={(e) => setBluffMessage(e.target.value)}
+                      placeholder="მთავარი ხუმრობა / ტექსტი *"
+                      required
+                      className="px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-purple-300"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      value={bluffBtnText}
+                      onChange={(e) => setBluffBtnText(e.target.value)}
+                      placeholder="ღილაკის ტექსტი (არასავალდებულო)"
+                      className="px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-purple-300"
+                    />
+                    <input
+                      type="text"
+                      value={bluffRevealText}
+                      onChange={(e) => setBluffRevealText(e.target.value)}
+                      placeholder="გახსნილი პასუხი (არასავალდებულო)"
+                      className="px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-purple-300"
+                    />
+                    <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/18 border border-purple-300/30 text-xs font-bold text-purple-200 cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{bluffImage ? 'ფოტო ✓' : 'ფოტო (არასავ.)'}</span>
+                      <input type="file" accept="image/*" onChange={handleBluffPhoto} className="hidden" />
+                    </label>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!bluffMessage.trim()}
+                    className="w-full py-2 rounded-xl bg-purple-400 hover:bg-purple-300 disabled:opacity-45 text-[#140e1a] text-xs font-extrabold cursor-pointer"
+                  >
+                    + ბლეფი საჩუქრის დამატება
+                  </button>
+                </form>
+              </div>
+
+              {/* SHARED CLOUD SYNC (Cross-Phone Live Inventory via Firebase Realtime DB URL) */}
+              <form
+                onSubmit={handleSaveCloudUrl}
+                className="p-4 rounded-2xl bg-sky-500/10 border border-sky-300/25 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-sky-200">
+                    <Cloud className="w-4 h-4 text-sky-300" />
+                    <span>საერთო ონლაინ ბაზა (ყველა ტელეფონის ერთიანი მარაგი)</span>
+                  </div>
+                  {cloudStatus === 'saved' && (
+                    <span className="text-[11px] font-bold text-emerald-300">სინქრონიზებულია ✓</span>
+                  )}
+                  {cloudStatus === 'error' && (
+                    <span className="text-[11px] font-bold text-red-300">კავშირი ვერ მოხერხდა</span>
+                  )}
+                </div>
+                <p className="text-[11px] text-white/65 leading-relaxed">
+                  ყველა ტელეფონმა ერთიანი ამოწურვადი მარაგი რომ გაიზიაროს, ჩაწერე უფასო Firebase Realtime Database-ის URL (ან დაამატე Vercel-ში <code className="text-sky-200">VITE_FIREBASE_DB_URL</code>):
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={cloudUrlInput}
+                    onChange={(e) => setCloudUrlInput(e.target.value)}
+                    placeholder="https://your-project-default-rtdb.europe-west1.firebasedatabase.app"
+                    className="flex-1 px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-sky-300"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#0c1620] text-xs font-extrabold cursor-pointer"
+                  >
+                    მიბმა
+                  </button>
+                </div>
+              </form>
 
               {/* Per-Phone Device Logs */}
               <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
