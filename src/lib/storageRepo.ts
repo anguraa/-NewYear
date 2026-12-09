@@ -277,6 +277,43 @@ export function getEffectiveDeviceLock(
 }
 
 /**
+ * Automatically splits the legacy combined `prize-tofita` (which had both cherry & orange images)
+ * into two separate prizes: `ტოფიტა (ალუბალი)` and `ტოფიტა (ფორთოხალი)`.
+ */
+function normalizePrizes(prizes: PrizeItem[]): PrizeItem[] {
+  const out: PrizeItem[] = [];
+  for (const p of prizes) {
+    if (p.id === 'prize-tofita' && p.images && p.images.length >= 2) {
+      out.push(
+        {
+          id: 'prize-tofita-cherry',
+          name: 'ტოფიტა (ალუბალი)',
+          description: p.description,
+          images: ['./assets/prizes/tofita.png'],
+          totalStock: p.totalStock || 2,
+          wonCount: p.wonCount || 0,
+          weight: 14,
+          active: p.active !== false,
+        },
+        {
+          id: 'prize-tofita-orange',
+          name: 'ტოფიტა (ფორთოხალი)',
+          description: p.description,
+          images: ['./assets/prizes/tofitaa.png'],
+          totalStock: p.totalStock || 2,
+          wonCount: 0,
+          weight: 14,
+          active: p.active !== false,
+        }
+      );
+    } else {
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+/**
  * Merges a live CloudV2Snapshot from Firebase into local state cleanly.
  * Admin `/v2/config` ALWAYS wins over local defaults so every phone instantly sees Admin edits!
  */
@@ -299,7 +336,7 @@ export function mergeCloudSnapshot(
   const next: HolidayAppState = {
     ...local,
     winProbability: cfg ? cfg.winProbability : local.winProbability,
-    prizes: cfg && Array.isArray(cfg.prizes) ? cfg.prizes : local.prizes,
+    prizes: normalizePrizes(cfg && Array.isArray(cfg.prizes) ? cfg.prizes : local.prizes),
     bluffOutcomes:
       cfg && Array.isArray(cfg.bluffOutcomes) && cfg.bluffOutcomes.length > 0
         ? cfg.bluffOutcomes
@@ -332,7 +369,9 @@ export function loadLocalCache(): HolidayAppState {
     return {
       ...def,
       ...parsed,
-      prizes: Array.isArray(parsed.prizes) && parsed.prizes.length > 0 ? parsed.prizes : def.prizes,
+      prizes: normalizePrizes(
+        Array.isArray(parsed.prizes) && parsed.prizes.length > 0 ? parsed.prizes : def.prizes
+      ),
       bluffOutcomes:
         Array.isArray(parsed.bluffOutcomes) && parsed.bluffOutcomes.length > 0
           ? parsed.bluffOutcomes
