@@ -101,61 +101,6 @@ interface GalleryVideoFrameProps {
   onSelectMedia?: (item: RoomGalleryItem) => void;
 }
 
-/**
- * Lightweight zero-lag gilded video poster texture (avoids 3 simultaneous HD MP4
- * VideoTexture decoders that freeze/crash Android WebGL!). Tapping the frame
- * opens RoomMediaModal and plays the full HD video cleanly.
- */
-function createVideoPosterTexture(title: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 384;
-  const ctx = canvas.getContext('2d')!;
-
-  const g = ctx.createLinearGradient(0, 0, 256, 384);
-  g.addColorStop(0, '#12291f');
-  g.addColorStop(0.5, '#1d3b2c');
-  g.addColorStop(1, '#0d1a14');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 384);
-
-  // Subtle gold inner border
-  ctx.strokeStyle = 'rgba(240, 209, 140, 0.45)';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(14, 14, 228, 356);
-
-  // Glowing golden play button circle
-  ctx.fillStyle = 'rgba(240, 209, 140, 0.22)';
-  ctx.beginPath();
-  ctx.arc(128, 175, 44, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#f0d18c';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  // Play triangle
-  ctx.fillStyle = '#fff5d6';
-  ctx.beginPath();
-  ctx.moveTo(116, 155);
-  ctx.lineTo(152, 175);
-  ctx.lineTo(116, 195);
-  ctx.closePath();
-  ctx.fill();
-
-  // Title caption
-  ctx.fillStyle = '#f5ead4';
-  ctx.font = '600 18px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(title, 128, 260);
-  ctx.fillStyle = '#f0d18c';
-  ctx.font = '500 13px sans-serif';
-  ctx.fillText('▶ დააჭირე საყურებლად', 128, 290);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
   item,
   pos,
@@ -166,13 +111,43 @@ const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
 }) => {
   const [hovered, setHovered] = useState(false);
 
-  const posterTex = useMemo(() => createVideoPosterTexture(item.title), [item.title]);
+  // Smooth muted looping wall video (generateMipmaps=false keeps Android/iOS GPUs silky fast!)
+  const videoTex = useMemo(() => {
+    const vid = document.createElement('video');
+    vid.src = item.src;
+    vid.crossOrigin = 'anonymous';
+    vid.loop = true;
+    vid.muted = true;
+    vid.defaultMuted = true;
+    vid.playsInline = true;
+    vid.setAttribute('playsinline', '');
+    vid.setAttribute('webkit-playsinline', '');
+    vid.preload = 'auto';
+    vid.play().catch(() => {});
+
+    const tex = new THREE.VideoTexture(vid);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    return { tex, vid };
+  }, [item.src]);
 
   useEffect(() => {
-    return () => {
-      posterTex.dispose();
+    const resumeMuted = () => {
+      if (videoTex.vid.paused) {
+        videoTex.vid.play().catch(() => {});
+      }
     };
-  }, [posterTex]);
+    window.addEventListener('pointerdown', resumeMuted, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', resumeMuted);
+      videoTex.vid.pause();
+      videoTex.vid.removeAttribute('src');
+      videoTex.vid.load();
+      videoTex.tex.dispose();
+    };
+  }, [videoTex]);
 
   return (
     <group
@@ -209,10 +184,10 @@ const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
         <planeGeometry args={[w + 0.05, h + 0.05]} />
         <meshStandardMaterial color="#f4ece0" roughness={0.85} />
       </mesh>
-      {/* Zero-Lag Gilded Video Poster (Tap to Play Full Video in Modal) */}
+      {/* Smooth Live Muted Looping Video Right on the Wall */}
       <mesh position={[0, 0, 0.036]}>
         <planeGeometry args={[w, h]} />
-        <meshBasicMaterial map={posterTex} toneMapped={false} />
+        <meshBasicMaterial map={videoTex.tex} toneMapped={false} />
       </mesh>
       {/* Golden Play Button Badge (signals clickable video with sound!) */}
       <group position={[0, 0, 0.044]}>
@@ -863,6 +838,84 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
         h={1.04}
         onSelectMedia={onSelectMedia}
       />
+
+      {/* FESTIVE HOLIDAY ROOM DECOR: Evergreen Wreath with Ruby Bow, Ceiling Fairy Swag & Floor Lanterns */}
+      {/* 1. Lush Holiday Wreath Above the Winter Window */}
+      <group position={[3.8, 6.18, -5.44]}>
+        <mesh>
+          <torusGeometry args={[0.56, 0.14, 14, 36]} />
+          <meshStandardMaterial color="#174d2c" roughness={0.78} />
+        </mesh>
+        {/* Big Ruby Velvet Bow at Top of Wreath */}
+        <mesh position={[-0.14, 0.52, 0.14]} rotation={[0, 0, 0.35]}>
+          <torusGeometry args={[0.14, 0.042, 10, 18]} />
+          <meshStandardMaterial color="#a81826" roughness={0.55} />
+        </mesh>
+        <mesh position={[0.14, 0.52, 0.14]} rotation={[0, 0, -0.35]}>
+          <torusGeometry args={[0.14, 0.042, 10, 18]} />
+          <meshStandardMaterial color="#a81826" roughness={0.55} />
+        </mesh>
+        {/* Warm Micro-Lights Sparkling Around the Wreath */}
+        {Array.from({ length: 12 }, (_, idx) => {
+          const a = (idx / 12) * Math.PI * 2;
+          return (
+            <mesh key={idx} position={[Math.cos(a) * 0.56, Math.sin(a) * 0.56, 0.14]}>
+              <sphereGeometry args={[0.025, 8, 8]} />
+              <meshBasicMaterial color="#ffe099" toneMapped={false} />
+            </mesh>
+          );
+        })}
+      </group>
+
+      {/* 2. Draped Warm Golden Fairy-Light Swag Across Upper Back Wall */}
+      {Array.from({ length: 28 }, (_, idx) => {
+        const t = idx / 27;
+        const x = -8.4 + t * 16.8;
+        const swag = -Math.abs(Math.sin(t * Math.PI * 4)) * 0.52;
+        return (
+          <mesh key={idx} position={[x, 7.85 + swag, -5.42]}>
+            <sphereGeometry args={[0.03, 8, 8]} />
+            <meshBasicMaterial color={idx % 2 === 0 ? '#ffe094' : '#ffbf66'} toneMapped={false} />
+          </mesh>
+        );
+      })}
+
+      {/* 3. Two Warm Glowing Brass Floor Candle Lanterns Near Hearth & Armchair */}
+      {[
+        [-1.65, 0, -3.55],
+        [-3.45, 0, 0.95],
+      ].map(([lx, ly, lz], idx) => (
+        <group key={idx} position={[lx, ly, lz]}>
+          <mesh position={[0, 0.03, 0]}>
+            <boxGeometry args={[0.28, 0.06, 0.28]} />
+            <meshStandardMaterial color="#2a221d" roughness={0.4} metalness={0.82} />
+          </mesh>
+          <mesh position={[0, 0.28, 0]}>
+            <boxGeometry args={[0.24, 0.44, 0.24]} />
+            <meshPhysicalMaterial
+              color="#fff4db"
+              roughness={0.1}
+              transparent
+              opacity={0.28}
+              clearcoat={1}
+            />
+          </mesh>
+          <mesh position={[0, 0.56, 0]} rotation={[0, Math.PI / 4, 0]}>
+            <coneGeometry args={[0.2, 0.16, 4]} />
+            <meshStandardMaterial color="#2a221d" roughness={0.4} metalness={0.82} />
+          </mesh>
+          {/* Glowing Pillar Candle Inside Lantern */}
+          <mesh position={[0, 0.17, 0]}>
+            <cylinderGeometry args={[0.055, 0.058, 0.22, 14]} />
+            <meshStandardMaterial color="#f6efe2" roughness={0.55} />
+          </mesh>
+          <mesh position={[0, 0.31, 0]} scale={[0.75, 1.6, 0.75]}>
+            <sphereGeometry args={[0.028, 10, 10]} />
+            <meshBasicMaterial color="#ffdb82" toneMapped={false} />
+          </mesh>
+          <pointLight position={[0, 0.34, 0]} color="#ffb85c" intensity={2.4} distance={4.5} decay={1.8} />
+        </group>
+      ))}
     </group>
   );
 };

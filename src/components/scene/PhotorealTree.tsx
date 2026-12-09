@@ -761,6 +761,34 @@ export const PhotorealTree: React.FC<PhotorealTreeProps> = ({
           />
         </instancedMesh>
 
+        {/* Festive Ruby-Velvet Holiday Bows Tucked Gracefully Onto Outer Boughs */}
+        {Array.from({ length: 14 }, (_, idx) => {
+          const f = 0.14 + (idx / 13) * 0.68;
+          const a = idx * 2.15 + 0.9;
+          const r = maxRadius * Math.pow(1 - f, 0.85) * 1.04 + 0.09;
+          const y = baseY + 0.3 + f * (treeHeight - baseY - 0.7);
+          return (
+            <group
+              key={idx}
+              position={[Math.cos(a) * r, y, Math.sin(a) * r]}
+              rotation={[0, -a + Math.PI / 2, 0]}
+            >
+              <mesh position={[-0.048, 0, 0]} rotation={[0, 0, 0.35]}>
+                <torusGeometry args={[0.044, 0.015, 8, 16]} />
+                <meshStandardMaterial color="#a81624" roughness={0.55} />
+              </mesh>
+              <mesh position={[0.048, 0, 0]} rotation={[0, 0, -0.35]}>
+                <torusGeometry args={[0.044, 0.015, 8, 16]} />
+                <meshStandardMaterial color="#a81624" roughness={0.55} />
+              </mesh>
+              <mesh>
+                <sphereGeometry args={[0.02, 10, 10]} />
+                <meshStandardMaterial color="#e6c36c" roughness={0.25} metalness={0.85} />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* Interactive Sculpted 3D Moravian Starburst Topper (Tap for spin + magical celesta chime!) */}
         <group
           ref={starGroupRef}

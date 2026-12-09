@@ -1,8 +1,8 @@
 import React, { Suspense, useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { CameraControls, Environment, Lightformer } from '@react-three/drei';
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
 import { PhotoOrnamentData } from '../../data/ornamentConfig';
 import { GiftHotspot, RoomGalleryItem } from '../../types/holiday';
 import { PhotorealTree } from './PhotorealTree';
@@ -176,6 +176,26 @@ export const Experience: React.FC<ExperienceProps> = ({
     return () => ctrl.removeEventListener('control', onControl);
   }, [selectedOrnament, camera, onSelectOrnament]);
 
+  // Keep camera strictly INSIDE the cozy room walls at all times during 360° orbit!
+  useFrame(() => {
+    const padX = 8.15;
+    const minZ = -4.65;
+    const maxZ = 10.4;
+    let clamped = false;
+    if (camera.position.x < -padX) { camera.position.x = -padX; clamped = true; }
+    if (camera.position.x > padX) { camera.position.x = padX; clamped = true; }
+    if (camera.position.z < minZ) { camera.position.z = minZ; clamped = true; }
+    if (camera.position.z > maxZ) { camera.position.z = maxZ; clamped = true; }
+    if (camera.position.y < 0.55) { camera.position.y = 0.55; clamped = true; }
+    if (camera.position.y > 8.1) { camera.position.y = 8.1; clamped = true; }
+    if (clamped && controlsRef.current) {
+      const t = new THREE.Vector3();
+      controlsRef.current.getTarget(t);
+      controlsRef.current.setPosition(camera.position.x, camera.position.y, camera.position.z, false);
+      controlsRef.current.setTarget(t.x, t.y, t.z, false);
+    }
+  });
+
   const handleGiftFocus = (gift: GiftHotspot, worldPos: THREE.Vector3) => {
     if (controlsRef.current) {
       const dir = new THREE.Vector3(worldPos.x - 0.55, 0, worldPos.z - 0.2).normalize();
@@ -232,7 +252,7 @@ export const Experience: React.FC<ExperienceProps> = ({
         ref={controlsRef}
         makeDefault
         minDistance={0.45}
-        maxDistance={11.5}
+        maxDistance={8.6}
         minPolarAngle={0.25}
         maxPolarAngle={Math.PI / 2 - 0.04}
         smoothTime={0.65}
@@ -273,10 +293,11 @@ export const Experience: React.FC<ExperienceProps> = ({
         <SnowSystem />
       </group>
 
-      {/* Mobile uses multisampling=0 so Android Adreno/Mali GPUs never freeze or crash! */}
+      {/* SMAA gives crisp, smooth edges on ornaments & needles on ALL mobile & desktop GPUs without MSAA freeze! */}
       <EffectComposer multisampling={isMobile ? 0 : 4}>
+        <SMAA />
         <Bloom mipmapBlur luminanceThreshold={1.06} intensity={isMobile ? 0.36 : 0.46} />
-        <Vignette eskil={false} offset={0.22} darkness={0.4} />
+        <Vignette eskil={false} offset={0.22} darkness={0.38} />
       </EffectComposer>
     </>
   );

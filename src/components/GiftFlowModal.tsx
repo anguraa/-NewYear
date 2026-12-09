@@ -264,7 +264,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                 boxColor={gift.boxColor}
                 ribbonColor={gift.ribbonColor}
                 phase="closed"
-                onClick={() => setStep('confirm1')}
+                onClick={() => setStep('confirm2')}
               />
 
               <div>
@@ -288,7 +288,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                   სხვა ყუთი
                 </button>
                 <button
-                  onClick={() => setStep('confirm1')}
+                  onClick={() => setStep('confirm2')}
                   className="flex-1 py-3 rounded-full bg-gradient-to-r from-[#f0d18c] to-[#c99b44] text-[#18100d] text-sm font-extrabold shadow-[0_10px_30px_rgba(240,209,140,0.35)] cursor-pointer"
                 >
                   გახსნა
