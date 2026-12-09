@@ -260,13 +260,13 @@ const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
 };
 
 /**
- * Large, Ultra-Crisp Glowing New Year Countdown Mural mounted on the photo-free front wall.
- * High-res 1024x384 CanvasTexture updated every second — crystal clear from anywhere in the room!
+ * Frameless, Luminous Golden Wall Typography Countdown mounted directly on the photo-free front wall.
+ * High-res 1280x384 transparent CanvasTexture with explicit per-column spacing so days/hours/mins/secs never clip!
  */
 const WallCountdownMural: React.FC = () => {
   const { tex, draw } = useMemo(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
+    canvas.width = 1280;
     canvas.height = 384;
     const ctx = canvas.getContext('2d')!;
     const texture = new THREE.CanvasTexture(canvas);
@@ -284,48 +284,59 @@ const WallCountdownMural: React.FC = () => {
       const secs = Math.floor((diff / 1000) % 60);
       const pad = (n: number) => String(n).padStart(2, '0');
 
-      ctx.clearRect(0, 0, 1024, 384);
+      ctx.clearRect(0, 0, 1280, 384);
 
-      // Subtle warm dark vignette plaque blending seamlessly into the wall
-      const bg = ctx.createLinearGradient(0, 0, 0, 384);
-      bg.addColorStop(0, 'rgba(26, 18, 13, 0.88)');
-      bg.addColorStop(0.5, 'rgba(18, 12, 9, 0.94)');
-      bg.addColorStop(1, 'rgba(26, 18, 13, 0.88)');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 1024, 384);
-
-      // Double gold ornamental architectural border
-      ctx.strokeStyle = 'rgba(240, 209, 140, 0.72)';
-      ctx.lineWidth = 5;
-      ctx.strokeRect(16, 16, 992, 352);
-      ctx.strokeStyle = 'rgba(240, 209, 140, 0.28)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(28, 28, 968, 328);
-
-      // Festive Georgian header
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+
+      // Elegant floating Georgian title directly on the wall
+      ctx.shadowColor = 'rgba(255, 206, 110, 0.75)';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#f8dea0';
+      ctx.font = '700 44px "Noto Serif Georgian", Georgia, serif';
+      ctx.fillText(`✦   ახალ ${nextYear} წლამდე დარჩა   ✦`, 640, 68);
+
+      // Delicate tapered golden accent line beneath the title
+      ctx.shadowBlur = 10;
+      const lineGrad = ctx.createLinearGradient(240, 0, 1040, 0);
+      lineGrad.addColorStop(0, 'rgba(240, 209, 140, 0)');
+      lineGrad.addColorStop(0.5, 'rgba(245, 216, 150, 0.85)');
+      lineGrad.addColorStop(1, 'rgba(240, 209, 140, 0)');
+      ctx.fillStyle = lineGrad;
+      ctx.fillRect(240, 112, 800, 3);
+
+      // 4 symmetric columns so days, hours, minutes, seconds NEVER clip
+      const cols = [
+        { val: String(days).padStart(2, '0'), label: 'დღე', x: 220 },
+        { val: pad(hours), label: 'საათი', x: 500 },
+        { val: pad(mins), label: 'წუთი', x: 780 },
+        { val: pad(secs), label: 'წამი', x: 1060 },
+      ];
+
+      ctx.shadowColor = 'rgba(255, 198, 92, 0.95)';
+      ctx.shadowBlur = 26;
+      ctx.fillStyle = '#fff9e8';
+      ctx.font = '700 112px "Courier New", Consolas, monospace';
+      for (const c of cols) {
+        ctx.fillText(c.val, c.x, 214);
+      }
+
+      // Glowing golden colons between columns
+      ctx.fillStyle = '#f0cb78';
+      ctx.font = '700 92px "Courier New", Consolas, monospace';
+      for (const cx of [360, 640, 920]) {
+        ctx.fillText(':', cx, 206);
+      }
+
+      // Crisp Georgian unit labels perfectly centered below each number
       ctx.shadowColor = 'rgba(240, 209, 140, 0.55)';
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = '#f5d896';
-      ctx.font = '700 40px "Noto Serif Georgian", Georgia, serif';
-      ctx.fillText(`✦   ახალ ${nextYear} წლამდე დარჩა   ✦`, 512, 82);
-
-      // Huge, ultra-sharp luminous golden digits
-      ctx.shadowColor = 'rgba(255, 205, 100, 0.9)';
-      ctx.shadowBlur = 24;
-      ctx.fillStyle = '#fff9e6';
-      ctx.font = '700 124px "Courier New", Consolas, monospace';
-      ctx.fillText(`${pad(days)} : ${pad(hours)} : ${pad(mins)} : ${pad(secs)}`, 512, 212);
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#ebd08c';
+      ctx.font = '600 32px "Noto Sans Georgian", sans-serif';
+      for (const c of cols) {
+        ctx.fillText(c.label, c.x, 312);
+      }
       ctx.shadowBlur = 0;
-
-      // Crisp unit labels directly beneath each number column
-      ctx.fillStyle = '#e8c97d';
-      ctx.font = '600 30px "Noto Sans Georgian", sans-serif';
-      ctx.fillText('დღე', 162, 314);
-      ctx.fillText('საათი', 394, 314);
-      ctx.fillText('წუთი', 630, 314);
-      ctx.fillText('წამი', 862, 314);
 
       texture.needsUpdate = true;
     };
@@ -343,30 +354,12 @@ const WallCountdownMural: React.FC = () => {
   }, [draw, tex]);
 
   return (
-    <group position={[0.55, 4.15, 13.48]} rotation={[0, Math.PI, 0]}>
-      {/* Gilded Brushed-Brass Outer Wall Frame */}
+    <group position={[0.55, 4.2, 13.52]} rotation={[0, Math.PI, 0]}>
+      {/* Frameless Luminous Golden Typography Floating Directly on the Wall */}
       <mesh>
-        <boxGeometry args={[6.48, 2.52, 0.09]} />
-        <meshStandardMaterial color="#d4af5a" roughness={0.25} metalness={0.9} />
+        <planeGeometry args={[7.2, 2.16]} />
+        <meshBasicMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
       </mesh>
-      {/* Ultra-Sharp Luminous Countdown Surface */}
-      <mesh position={[0, 0, 0.052]}>
-        <planeGeometry args={[6.24, 2.32]} />
-        <meshBasicMaterial map={tex} toneMapped={false} />
-      </mesh>
-      {/* Two Warm Brass Picture Sconces Above the Countdown Board */}
-      {[-1.85, 1.85].map((sx, idx) => (
-        <mesh key={idx} position={[sx, 1.42, 0.18]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.032, 0.032, 0.68, 12]} />
-          <meshStandardMaterial
-            color="#d4af5a"
-            emissive="#ffcf78"
-            emissiveIntensity={0.85}
-            metalness={0.88}
-            roughness={0.2}
-          />
-        </mesh>
-      ))}
     </group>
   );
 };
