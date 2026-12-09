@@ -372,9 +372,9 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
       </mesh>
 
       {/* Single-Sided Inward-Facing Architectural Room Walls (Backface-culled from outside -> NEVER blocks the tree on 360° orbit!) */}
-      {/* Back wall (faces +Z into room) */}
-      <mesh position={[0, 4.6, -5.6]} receiveShadow>
-        <planeGeometry args={[20, 9.2]} />
+      {/* Back wall (faces +Z into room, pushed slightly back so fireplace sits flush against it) */}
+      <mesh position={[0, 4.9, -6.05]} receiveShadow>
+        <planeGeometry args={[22, 9.8]} />
         <meshStandardMaterial color="#2b2522" roughness={0.86} side={THREE.FrontSide} />
       </mesh>
       {/* Front wall (faces -Z into room — expanded moderately to z=13.6 for full mobile portrait view!) */}

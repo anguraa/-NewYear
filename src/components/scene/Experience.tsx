@@ -79,8 +79,9 @@ export const Experience: React.FC<ExperienceProps> = ({
   useEffect(() => {
     if (!controlsRef.current) return;
     const { pos, target } = getHomePose();
+    // minZ = -4.35 keeps camera strictly IN FRONT of the fireplace (z = -5.55) so the chimney NEVER blocks the tree!
     controlsRef.current.setBoundary(
-      new THREE.Box3(new THREE.Vector3(-9.4, 0.5, -5.6), new THREE.Vector3(9.4, 8.8, 12.6))
+      new THREE.Box3(new THREE.Vector3(-8.8, 0.5, -4.35), new THREE.Vector3(8.8, 8.6, 12.6))
     );
     controlsRef.current.setLookAt(pos[0], pos[1], pos[2], target[0], target[1], target[2], false);
   }, [getHomePose]);
