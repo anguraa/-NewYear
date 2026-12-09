@@ -11,7 +11,11 @@ import { soundEngine } from '../../utils/soundEngine';
  * - Front cowcatcher, brass steam dome, miniature wreath with red bow & glowing headlight
  * - Illuminated cab & passenger windows, festive gift car & puffing steam clouds
  */
-export const HolidayTrain: React.FC = () => {
+interface HolidayTrainProps {
+  onSecretTap?: () => void;
+}
+
+export const HolidayTrain: React.FC<HolidayTrainProps> = ({ onSecretTap }) => {
   const { treePosition } = TREE_DIMS;
   const trainGroupRef = useRef<THREE.Group>(null);
   const car1Ref = useRef<THREE.Group>(null);
@@ -78,6 +82,7 @@ export const HolidayTrain: React.FC = () => {
   const handleTrainTap = () => {
     speedBoostRef.current = 1.0;
     soundEngine.playCrystalChime();
+    onSecretTap?.();
   };
 
   let wheelIdx = 0;

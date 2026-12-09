@@ -261,9 +261,10 @@ const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
 
 interface CozyRoomProps {
   onSelectMedia?: (item: RoomGalleryItem) => void;
+  onSecretDiscover?: (key: 'cat' | 'moon') => void;
 }
 
-export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
+export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia, onSecretDiscover }) => {
   const { map: floorMap, bumpMap: floorBump } = useMemo(() => createLuxuryOakFloorTextures(), []);
   const rugMap = useMemo(() => createCreamRugTexture(), []);
   const steamRefs = useRef<Array<THREE.Mesh | null>>([]);
@@ -483,6 +484,7 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
             e.stopPropagation();
             sleighTriggerRef.current += 18 - ((performance.now() * 0.001 + sleighTriggerRef.current) % 18);
             soundEngine.playCrystalChime();
+            onSecretDiscover?.('moon');
           }}
         >
           <circleGeometry args={[0.22, 24]} />
@@ -1008,6 +1010,7 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
           e.stopPropagation();
           catHopRef.current = 1.0;
           soundEngine.playCatMeow();
+          onSecretDiscover?.('cat');
         }}
       >
         {/* Small Knit Cat Mat */}

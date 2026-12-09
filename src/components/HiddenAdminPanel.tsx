@@ -46,6 +46,8 @@ interface HiddenAdminPanelProps {
   onResetAll: () => Promise<void>;
   onUnlockDevice: (deviceId: string, fingerprint?: string) => Promise<void>;
   onGrantExtraAttempts: (deviceId: string, extra: number, fingerprint?: string) => Promise<void>;
+  onRejectRetry: (deviceId: string) => Promise<void>;
+  onSetDeviceForcedPrize: (deviceId: string, prizeId: string) => Promise<void>;
   onDeleteClaim: (claimId: string) => Promise<void>;
   onClearAllDevices: () => Promise<void>;
   onOpenPoster: () => void;
@@ -69,6 +71,8 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
   onResetAll,
   onUnlockDevice,
   onGrantExtraAttempts,
+  onRejectRetry,
+  onSetDeviceForcedPrize,
   onDeleteClaim,
   onClearAllDevices,
   onOpenPoster,
@@ -153,6 +157,11 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
     }
   };
 
+  const pendingRetryCount = useMemo(
+    () => Object.values(state.devices || {}).filter((d) => d.retryRequested).length,
+    [state.devices]
+  );
+
   const deviceList = useMemo(() => {
     const q = deviceQuery.trim().toLowerCase();
     return Object.values(state.devices || {})
@@ -161,12 +170,17 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
         return (
           d.deviceId.toLowerCase().includes(q) ||
           (d.visitorName || '').toLowerCase().includes(q) ||
+          (d.retryMessage || '').toLowerCase().includes(q) ||
           (d.deviceModel || '').toLowerCase().includes(q) ||
           d.userAgentShort.toLowerCase().includes(q) ||
           (d.outcome?.prizeName || '').toLowerCase().includes(q)
         );
       })
-      .sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime());
+      .sort((a, b) => {
+        if (a.retryRequested && !b.retryRequested) return -1;
+        if (!a.retryRequested && b.retryRequested) return 1;
+        return new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime();
+      });
   }, [state.devices, deviceQuery]);
 
   const claimsList = useMemo(
@@ -393,7 +407,7 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                   <button
                     key={t.id}
                     onClick={() => setActiveTab(t.id)}
-                    className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 px-1 text-[11px] font-semibold transition ${
+                    className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-2 px-1 text-[11px] font-semibold transition ${
                       active
                         ? 'bg-[#f0d18c]/20 text-[#ffe39c] border border-[#f0d18c]/40'
                         : 'text-white/60 hover:bg-white/5'
@@ -401,6 +415,11 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                   >
                     <Icon className="h-4 w-4" />
                     <span className="truncate max-w-full">{t.label}</span>
+                    {t.id === 'devices' && pendingRetryCount > 0 && (
+                      <span className="absolute right-1.5 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white animate-pulse">
+                        {pendingRetryCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -841,6 +860,33 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
 
                     <div className="space-y-2 border-t border-white/10 pt-3">
                       <label className="text-xs font-bold text-[#ffe39c]">
+                        ⚡ შემდეგი გახსნა 100% იგებს (ერთჯერადი)
+                      </label>
+                      <select
+                        value={draft.nextGuaranteedPrizeId || ''}
+                        onChange={(e) => {
+                          const val = e.target.value || undefined;
+                          void persistNow({ ...draft, nextGuaranteedPrizeId: val });
+                        }}
+                        className="w-full rounded-xl border border-[#f0d18c]/35 bg-[#0a100e] px-3 py-2 text-xs text-white outline-none focus:border-[#f0d18c]"
+                      >
+                        <option value="">🎲 ჩვეულებრივი რანდომი (გამორთული)</option>
+                        {draft.prizes.map((p) => {
+                          const rem = getPrizeRemainingStock(p, state.claims);
+                          return (
+                            <option key={p.id} value={p.id}>
+                              🎯 {p.name} (მარაგში: {rem})
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <p className="text-[10px] text-white/55">
+                        ვინც შემდეგ ყუთს გახსნის, 100% ამ პრიზს მოიგებს და მერე ავტომატურად გამოირთვება.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2 border-t border-white/10 pt-3">
+                      <label className="text-xs font-bold text-[#ffe39c]">
                         📍 საჩუქრის ასაღები მისამართი / ტექსტი
                       </label>
                       <input
@@ -990,8 +1036,43 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                       return (
                         <div
                           key={dev.deviceId}
-                          className="rounded-2xl border border-white/10 bg-white/5 p-3 text-xs"
+                          className={`rounded-2xl border p-3 text-xs space-y-2.5 ${
+                            dev.retryRequested
+                              ? 'border-amber-400/60 bg-amber-500/10'
+                              : 'border-white/10 bg-white/5'
+                          }`}
                         >
+                          {dev.retryRequested && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/40 bg-amber-400/15 px-3 py-2">
+                              <div className="text-[11px]">
+                                <span className="font-extrabold text-amber-200">
+                                  🙏 ითხოვს +1 ცდას!
+                                </span>
+                                {dev.retryMessage && (
+                                  <span className="ml-1.5 text-white font-semibold">
+                                    „{dev.retryMessage}“
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() =>
+                                    void onGrantExtraAttempts(dev.deviceId, 1, dev.fingerprint)
+                                  }
+                                  className="rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-[#06150d]"
+                                >
+                                  ✅ დაუშვი (+1)
+                                </button>
+                                <button
+                                  onClick={() => void onRejectRetry(dev.deviceId)}
+                                  className="rounded-lg border border-red-400/40 bg-red-500/20 px-2 py-1 text-[11px] font-bold text-red-200"
+                                >
+                                  ❌ უარი
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
                           <div className="flex items-center justify-between gap-2">
                             <div>
                               <span className="font-bold text-white">
@@ -1044,6 +1125,30 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                                 <Unlock className="h-3.5 w-3.5" />
                               </button>
                             </div>
+                          </div>
+
+                          {/* Per-Device Guaranteed Prize Selector */}
+                          <div className="flex items-center gap-2 border-t border-white/10 pt-2">
+                            <span className="text-[10px] font-bold text-[#f0d18c] whitespace-nowrap">
+                              🎯 პრიზის ჩაწერა:
+                            </span>
+                            <select
+                              value={dev.forcedPrizeId || ''}
+                              onChange={(e) =>
+                                void onSetDeviceForcedPrize(dev.deviceId, e.target.value)
+                              }
+                              className="flex-1 rounded-lg border border-white/15 bg-[#0a100e] px-2 py-1 text-[11px] text-white outline-none focus:border-[#f0d18c]"
+                            >
+                              <option value="">🎲 ჩვეულებრივი რანდომი</option>
+                              {draft.prizes.map((p) => {
+                                const rem = getPrizeRemainingStock(p, state.claims);
+                                return (
+                                  <option key={p.id} value={p.id}>
+                                    🎁 {p.name} (დარჩა: {rem})
+                                  </option>
+                                );
+                              })}
+                            </select>
                           </div>
                         </div>
                       );

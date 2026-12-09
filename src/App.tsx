@@ -35,6 +35,7 @@ import {
 } from './lib/cloudSync';
 import { audioEngine } from './lib/audioEngine';
 import { Experience } from './components/scene/Experience';
+import { LightingTheme } from './components/scene/PhotorealTree';
 import { MobileHUD } from './components/ui/MobileHUD';
 import { PrintableQRPage } from './components/ui/PrintableQRPage';
 import { GiftFlowModal } from './components/GiftFlowModal';
@@ -76,8 +77,14 @@ export const App: React.FC = () => {
   );
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [adminTestMode, setAdminTestMode] = useState(false);
+  const [lightingTheme, setLightingTheme] = useState<LightingTheme>('warm');
+  const [fireworksSignal, setFireworksSignal] = useState(0);
+  const [secretFound, setSecretFound] = useState<string[]>([]);
+  const [fireworksToast, setFireworksToast] = useState(false);
+  const [retryApprovedBanner, setRetryApprovedBanner] = useState(false);
 
   const visitRecordedRef = useRef(false);
+  const prevAllowedOpensRef = useRef<number | null>(null);
 
   const isMobile = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -192,6 +199,44 @@ export const App: React.FC = () => {
   // Strict multi-layer lock checking BOTH deviceId AND hardware fingerprint in Firebase!
   const lockInfo = getEffectiveDeviceLock(appState, deviceId, fingerprint);
   const effectiveLocked = adminTestMode ? false : lockInfo.isLocked;
+  const currentDevice = appState.devices[deviceId];
+  const pendingRetryCount = useMemo(
+    () => Object.values(appState.devices || {}).filter((d) => d.retryRequested).length,
+    [appState.devices]
+  );
+
+  // Detect live Admin +1 attempt approval from Firebase polling & celebrate!
+  useEffect(() => {
+    const prev = prevAllowedOpensRef.current;
+    if (prev !== null && lockInfo.allowedOpens > prev) {
+      setRetryApprovedBanner(true);
+      audioEngine.playWinFanfare();
+      const t = window.setTimeout(() => setRetryApprovedBanner(false), 5500);
+      prevAllowedOpensRef.current = lockInfo.allowedOpens;
+      return () => window.clearTimeout(t);
+    }
+    prevAllowedOpensRef.current = lockInfo.allowedOpens;
+  }, [lockInfo.allowedOpens]);
+
+  const handleCycleTheme = () => {
+    setLightingTheme((prev) =>
+      prev === 'warm' ? 'frost' : prev === 'frost' ? 'party' : 'warm'
+    );
+  };
+
+  const handleSecretDiscover = useCallback((key: 'cat' | 'train' | 'moon') => {
+    setSecretFound((prev) => {
+      if (prev.includes(key)) return prev;
+      const next = [...prev, key];
+      if (next.length >= 3) {
+        setFireworksSignal((s) => s + 1);
+        setFireworksToast(true);
+        window.setTimeout(() => setFireworksToast(false), 4800);
+        return [];
+      }
+      return next;
+    });
+  }, []);
 
   const handleSpinTree = () => {
     audioEngine.playTreeSpinWhoosh();
@@ -336,6 +381,8 @@ export const App: React.FC = () => {
       hasOpenedGift: false,
       opensUsed: 0,
       allowedOpens: Math.max(1, prev.allowedOpens ?? 1),
+      retryRequested: false,
+      retryMessage: '',
       outcome: undefined,
     };
     const fpKey = targetFp || prev.fingerprint;
@@ -375,6 +422,8 @@ export const App: React.FC = () => {
       allowedOpens: nextAllowed,
       opensUsed: used,
       hasOpenedGift: used >= nextAllowed,
+      retryRequested: false,
+      retryMessage: '',
     };
     const fpKey = targetFp || prev.fingerprint;
     const nextFps = { ...appState.fingerprints };
@@ -392,6 +441,77 @@ export const App: React.FC = () => {
       ...appState,
       devices: { ...appState.devices, [targetDeviceId]: updatedDev },
       fingerprints: nextFps,
+    };
+    saveLocalCache(nextState);
+    setAppState(nextState);
+  };
+
+  const handleRequestRetry = (message: string) => {
+    const clean = message.trim();
+    const now = new Date().toISOString();
+    setAppState((prev) => {
+      const existing = prev.devices[deviceId];
+      const updatedDev = existing
+        ? {
+            ...existing,
+            retryRequested: true,
+            retryMessage: clean || existing.retryMessage || '',
+            retryRequestedAt: now,
+            lastSeen: now,
+          }
+        : {
+            deviceId,
+            fingerprint,
+            deviceModel: getDetailedDeviceModel(),
+            firstSeen: now,
+            lastSeen: now,
+            scanCount: 1,
+            hasOpenedGift: true,
+            allowedOpens: prev.defaultAllowedOpens ?? 1,
+            opensUsed: 1,
+            retryRequested: true,
+            retryMessage: clean,
+            retryRequestedAt: now,
+            userAgentShort: getShortUA(),
+          };
+      const next: HolidayAppState = {
+        ...prev,
+        devices: { ...prev.devices, [deviceId]: updatedDev },
+      };
+      saveLocalCache(next);
+      void pushDeviceRecord(updatedDev);
+      return next;
+    });
+  };
+
+  const handleRejectRetry = async (targetDeviceId: string) => {
+    const prev = appState.devices[targetDeviceId];
+    if (!prev) return;
+    const updatedDev = {
+      ...prev,
+      retryRequested: false,
+      retryMessage: '',
+    };
+    await pushDeviceRecord(updatedDev);
+    const nextState: HolidayAppState = {
+      ...appState,
+      devices: { ...appState.devices, [targetDeviceId]: updatedDev },
+    };
+    saveLocalCache(nextState);
+    setAppState(nextState);
+  };
+
+  const handleSetDeviceForcedPrize = async (targetDeviceId: string, prizeId: string) => {
+    const prev = appState.devices[targetDeviceId];
+    if (!prev) return;
+    const updatedDev = {
+      ...prev,
+      forcedPrizeId: prizeId || undefined,
+    };
+    await pushDeviceRecord(updatedDev);
+    const nextState: HolidayAppState = {
+      ...appState,
+      devices: { ...appState.devices, [targetDeviceId]: updatedDev },
     };
     saveLocalCache(nextState);
     setAppState(nextState);
@@ -493,6 +613,9 @@ export const App: React.FC = () => {
               findNextSignal={findNextSignal}
               shakeSignal={shakeSignal}
               spinSignal={spinSignal}
+              fireworksSignal={fireworksSignal}
+              lightingTheme={lightingTheme}
+              onSecretDiscover={handleSecretDiscover}
               onTreeShake={() => setShakeSignal((s) => s + 1)}
               brokenOrnaments={brokenOrnaments}
               onBreakOrnament={handleBreakOrnament}
@@ -511,8 +634,14 @@ export const App: React.FC = () => {
         selectedOrnament={selectedOrnament}
         adminTestMode={adminTestMode}
         hasOpenedGift={effectiveLocked}
+        lightingTheme={lightingTheme}
+        secretCount={secretFound.length}
+        fireworksToast={fireworksToast}
+        retryApprovedBanner={retryApprovedBanner}
+        pendingRetryCount={pendingRetryCount}
         initialVisitorName={getSavedVisitorName()}
         onSaveVisitorName={handleSaveVisitorName}
+        onCycleTheme={handleCycleTheme}
         onBackFromOrnament={() => setSelectedOrnament(null)}
         onResetView={() => setResetSignal((s) => s + 1)}
         onFindNext={() => setFindNextSignal((s) => s + 1)}
@@ -527,6 +656,8 @@ export const App: React.FC = () => {
         hasAlreadyOpened={effectiveLocked}
         previousOutcome={lockInfo.previousOutcome}
         locationNote={appState.locationNote}
+        retryRequested={Boolean(currentDevice?.retryRequested)}
+        onRequestRetry={handleRequestRetry}
         onClose={() => {
           setSelectedGift(null);
           setForcedPreviewOutcome(null);
@@ -557,6 +688,8 @@ export const App: React.FC = () => {
         onResetAll={handleResetAll}
         onUnlockDevice={handleUnlockDevice}
         onGrantExtraAttempts={handleGrantExtraAttempts}
+        onRejectRetry={handleRejectRetry}
+        onSetDeviceForcedPrize={handleSetDeviceForcedPrize}
         onDeleteClaim={handleDeleteClaim}
         onClearAllDevices={handleClearAllDevices}
         onOpenPoster={() => {

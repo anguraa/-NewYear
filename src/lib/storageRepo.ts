@@ -280,6 +280,7 @@ export function extractAdminConfig(state: HolidayAppState): AdminConfig {
     giveawayPaused: !!state.giveawayPaused,
     defaultAllowedOpens: state.defaultAllowedOpens ?? 1,
     welcomeHeadline: state.welcomeHeadline,
+    nextGuaranteedPrizeId: state.nextGuaranteedPrizeId || '',
     configUpdatedAt: state.configUpdatedAt || Date.now(),
   };
 }
@@ -429,6 +430,7 @@ export function mergeCloudSnapshot(
     giveawayPaused: cfg ? !!cfg.giveawayPaused : local.giveawayPaused,
     defaultAllowedOpens: cfg?.defaultAllowedOpens ?? local.defaultAllowedOpens ?? 1,
     welcomeHeadline: cfg?.welcomeHeadline || local.welcomeHeadline,
+    nextGuaranteedPrizeId: cfg ? (cfg.nextGuaranteedPrizeId || '') : (local.nextGuaranteedPrizeId || ''),
     configUpdatedAt: cfg?.configUpdatedAt ?? local.configUpdatedAt,
     devices: mergedDevices,
     claims: mergedClaims,
@@ -543,29 +545,42 @@ export function executeGiftDrawAtomic(
   fingerprint: string
 ): { nextState: HolidayAppState; outcome: DrawOutcome } {
   const now = new Date().toISOString();
+  const prevDevice = state.devices[deviceId];
+
+  // Check if Admin assigned a GUARANTEED prize (either specifically to THIS device or globally for next open!)
+  const forcedId = prevDevice?.forcedPrizeId || state.nextGuaranteedPrizeId || '';
+  const forcedPrize = forcedId
+    ? state.prizes.find((p) => p.id === forcedId && getPrizeRemainingStock(p, state.claims) > 0) ||
+      state.prizes.find((p) => p.id === forcedId)
+    : undefined;
+  const usedGlobalForced = !prevDevice?.forcedPrizeId && Boolean(forcedPrize && state.nextGuaranteedPrizeId);
+
   const activeAvailablePrizes = state.prizes.filter(
     (p) => p.active !== false && getPrizeRemainingStock(p, state.claims) > 0
   );
 
   const roll = Math.random() * 100;
   const shouldWin =
-    !state.giveawayPaused && roll < state.winProbability && activeAvailablePrizes.length > 0;
+    Boolean(forcedPrize) ||
+    (!state.giveawayPaused && roll < state.winProbability && activeAvailablePrizes.length > 0);
 
   let outcome: DrawOutcome;
   let nextBluffCursor = state.bluffCursor || 0;
 
   if (shouldWin) {
-    const totalWeight = activeAvailablePrizes.reduce(
-      (sum, p) => sum + Math.max(1, p.weight ?? 15),
-      0
-    );
-    let pick = Math.random() * totalWeight;
-    let chosen = activeAvailablePrizes[0];
-    for (const p of activeAvailablePrizes) {
-      pick -= Math.max(1, p.weight ?? 15);
-      if (pick <= 0) {
-        chosen = p;
-        break;
+    let chosen = forcedPrize || activeAvailablePrizes[0];
+    if (!forcedPrize) {
+      const totalWeight = activeAvailablePrizes.reduce(
+        (sum, p) => sum + Math.max(1, p.weight ?? 15),
+        0
+      );
+      let pick = Math.random() * totalWeight;
+      for (const p of activeAvailablePrizes) {
+        pick -= Math.max(1, p.weight ?? 15);
+        if (pick <= 0) {
+          chosen = p;
+          break;
+        }
       }
     }
 
@@ -636,7 +651,6 @@ export function executeGiftDrawAtomic(
   const allowed = lockInfo.allowedOpens;
   const isNowLocked = nextUsed >= allowed;
 
-  const prevDevice = state.devices[deviceId];
   const updatedDevice: DeviceRecord = {
     ...(prevDevice || {
       deviceId,
@@ -652,6 +666,10 @@ export function executeGiftDrawAtomic(
     hasOpenedGift: isNowLocked,
     openedAt: now,
     outcome,
+    // Clear one-shot forced prize & retry request once the user draws!
+    forcedPrizeId: '',
+    retryRequested: false,
+    retryMessage: '',
   };
 
   const updatedFpLock: FingerprintLockRecord = {
@@ -669,6 +687,7 @@ export function executeGiftDrawAtomic(
 
   const nextState: HolidayAppState = {
     ...state,
+    nextGuaranteedPrizeId: usedGlobalForced ? '' : state.nextGuaranteedPrizeId,
     bluffCursor: nextBluffCursor,
     devices: nextDevices,
     fingerprints: nextFps,
@@ -677,9 +696,11 @@ export function executeGiftDrawAtomic(
   };
 
   saveLocalCache(nextState);
-  // Push ONLY this device & fingerprint lock to Firebase (never touches Admin config or other phones!)
   void pushDeviceRecord(updatedDevice);
   void pushFingerprintLock(updatedFpLock);
+  if (usedGlobalForced) {
+    void saveAdminConfigToCloud(nextState);
+  }
 
   return { nextState, outcome };
 }

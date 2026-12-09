@@ -273,9 +273,12 @@ function addLimbMatrix(list: THREE.Matrix4[], p1: THREE.Vector3, p2: THREE.Vecto
   list.push(new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(radius, len, radius)));
 }
 
+export type LightingTheme = 'warm' | 'frost' | 'party';
+
 interface PhotorealTreeProps {
   isMobile: boolean;
   shakeSignal: number;
+  lightingTheme?: LightingTheme;
   onTreeShake: () => void;
   onSelectGift?: (gift: GiftHotspot, worldPos: THREE.Vector3) => void;
 }
@@ -283,6 +286,7 @@ interface PhotorealTreeProps {
 export const PhotorealTree: React.FC<PhotorealTreeProps> = ({
   isMobile,
   shakeSignal,
+  lightingTheme = 'warm',
   onTreeShake,
   onSelectGift,
 }) => {
@@ -596,6 +600,31 @@ export const PhotorealTree: React.FC<PhotorealTreeProps> = ({
       beadsRef.current.instanceMatrix.needsUpdate = true;
     }
   }, [treeData]);
+
+  // Dynamically update 400 fairy light bulb colors when user switches Lighting Theme!
+  useEffect(() => {
+    if (!bulbsRef.current) return;
+    const themePalettes: Record<LightingTheme, THREE.Color[]> = {
+      warm: [new THREE.Color('#ffd38a'), new THREE.Color('#ffaa42'), new THREE.Color('#ffe8be')],
+      frost: [new THREE.Color('#d8f0ff'), new THREE.Color('#8ecaff'), new THREE.Color('#ffffff')],
+      party: [
+        new THREE.Color('#ff3b5c'),
+        new THREE.Color('#ffd454'),
+        new THREE.Color('#2de38b'),
+        new THREE.Color('#5ec2ff'),
+      ],
+    };
+    const pal = themePalettes[lightingTheme];
+    const count = treeData.bulbMatrices.length;
+    const cols = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const c = pal[i % pal.length];
+      cols[i * 3] = c.r;
+      cols[i * 3 + 1] = c.g;
+      cols[i * 3 + 2] = c.b;
+    }
+    bulbsRef.current.geometry.setAttribute('aBulbColor', new THREE.InstancedBufferAttribute(cols, 3));
+  }, [lightingTheme, treeData.bulbMatrices.length]);
 
   useEffect(() => {
     return () => {

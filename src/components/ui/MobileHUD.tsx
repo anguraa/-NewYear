@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Clock,
   Gift,
+  Palette,
   QrCode,
   RotateCcw,
   RotateCw,
@@ -15,14 +17,21 @@ import {
 } from 'lucide-react';
 import { PhotoOrnamentData } from '../../data/ornamentConfig';
 import { audioEngine } from '../../lib/audioEngine';
+import { LightingTheme } from '../scene/PhotorealTree';
 
 interface MobileHUDProps {
   ready: boolean;
   selectedOrnament: PhotoOrnamentData | null;
   adminTestMode: boolean;
   hasOpenedGift: boolean;
+  lightingTheme: LightingTheme;
+  secretCount: number;
+  fireworksToast: boolean;
+  retryApprovedBanner: boolean;
+  pendingRetryCount: number;
   initialVisitorName?: string;
   onSaveVisitorName: (name: string) => void;
+  onCycleTheme: () => void;
   onBackFromOrnament: () => void;
   onResetView: () => void;
   onFindNext: () => void;
@@ -32,13 +41,35 @@ interface MobileHUDProps {
   onOpenAdmin: () => void;
 }
 
+function getNewYearCountdown() {
+  const now = new Date();
+  const nextYear = now.getFullYear() + 1;
+  const target = new Date(nextYear, 0, 1, 0, 0, 0).getTime();
+  const diff = Math.max(0, target - now.getTime());
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const mins = Math.floor((diff / (1000 * 60)) % 60);
+  const secs = Math.floor((diff / 1000) % 60);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    nextYear,
+    text: `${days}დ ${pad(hours)}:${pad(mins)}:${pad(secs)}`,
+  };
+}
+
 export const MobileHUD: React.FC<MobileHUDProps> = ({
   ready,
   selectedOrnament,
   adminTestMode,
   hasOpenedGift,
+  lightingTheme,
+  secretCount,
+  fireworksToast,
+  retryApprovedBanner,
+  pendingRetryCount,
   initialVisitorName = '',
   onSaveVisitorName,
+  onCycleTheme,
   onBackFromOrnament,
   onResetView,
   onFindNext,
@@ -48,7 +79,8 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
   onOpenAdmin,
 }) => {
   const [progress, setProgress] = useState(24);
-  const [visitorNameInput, setVisitorNameInput] = useState(initialVisitorName);
+  const [visitorNameInput] = useState(initialVisitorName);
+  const [countdown, setCountdown] = useState(() => getNewYearCountdown());
   const [musicOn, setMusicOn] = useState(audioEngine.musicEnabled);
   const [trainOn, setTrainOn] = useState(audioEngine.trainEnabled);
   const [musicVol, setMusicVol] = useState(Math.round(audioEngine.musicVolume * 100));
@@ -97,6 +129,20 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
     }, 120);
     return () => window.clearInterval(id);
   }, [ready]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setCountdown(getNewYearCountdown());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const themeBadge =
+    lightingTheme === 'frost'
+      ? { label: '❄️ ზამთრის ბროლი', cls: 'border-sky-300/65 bg-sky-400/25 text-sky-200' }
+      : lightingTheme === 'party'
+      ? { label: '🎉 წვეულების შუქები', cls: 'border-fuchsia-300/65 bg-fuchsia-500/25 text-fuchsia-200' }
+      : { label: '🔥 თბილი ბუხარი', cls: 'border-[#f0d18c]/40 bg-[#f0d18c]/15 text-[#ffe39c]' };
 
   return (
     <>
@@ -224,6 +270,16 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
             <SlidersHorizontal className="h-4 w-4" />
           </button>
 
+          {/* 1-Tap Lighting Theme Switcher */}
+          <button
+            onClick={onCycleTheme}
+            aria-label={`განათების თემა: ${themeBadge.label}`}
+            title={`განათების თემა: ${themeBadge.label}`}
+            className={`flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-xl transition active:scale-90 cursor-pointer ${themeBadge.cls}`}
+          >
+            <Palette className="h-4 w-4" />
+          </button>
+
           {/* 360° Tree Spin */}
           <button
             onClick={onSpinTree}
@@ -347,6 +403,36 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
         </div>
       )}
 
+      {/* Bottom-Left Compact Live New Year Countdown + Secret Easter Egg Counter */}
+      <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3.5 z-20 flex flex-col items-start gap-1.5">
+        {secretCount > 0 && secretCount < 3 && (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-[#180f0c]/80 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-xl shadow-lg">
+            <span>✨ საიდუმლო: {secretCount}/3</span>
+          </div>
+        )}
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/25 bg-[#180f0c]/75 px-3 py-1.5 text-[11px] font-semibold text-[#f5ead4] backdrop-blur-xl shadow-lg">
+          <Clock className="h-3 w-3 text-[#f0d18c]" />
+          <span className="text-[#f0d18c]/85">{countdown.nextYear}-მდე:</span>
+          <span className="font-mono font-bold text-[#fff8e8]">{countdown.text}</span>
+        </div>
+      </div>
+
+      {/* Floating Celebration Toasts (Retry Approved / Secret Fireworks) */}
+      {(retryApprovedBanner || fireworksToast) && (
+        <div className="pointer-events-none fixed left-1/2 top-[calc(max(0.6rem,env(safe-area-inset-top))+6.1rem)] sm:top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] z-40 -translate-x-1/2 flex flex-col items-center gap-2 w-[min(92vw,24rem)]">
+          {retryApprovedBanner && (
+            <div className="rounded-full border border-emerald-300/60 bg-emerald-950/90 px-4 py-2 text-center text-xs font-extrabold text-emerald-200 shadow-[0_10px_30px_rgba(16,185,129,0.45)] backdrop-blur-xl animate-bounce">
+              🎉 ადმინმა მოგცა +1 ცდა! აირჩიე საჩუქარი!
+            </div>
+          )}
+          {fireworksToast && (
+            <div className="rounded-full border border-amber-300/65 bg-[#1d110a]/90 px-4 py-2 text-center text-xs font-extrabold text-amber-200 shadow-[0_10px_30px_rgba(251,191,36,0.45)] backdrop-blur-xl">
+              🎆 საიდუმლო იპოვე! ფეიერვერკი გაშვებულია!
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Bottom-Right Discreet Visible Admin Panel Button */}
       <button
         type="button"
@@ -357,6 +443,11 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
       >
         <ShieldCheck className="h-3.5 w-3.5" />
         <span>ადმინი</span>
+        {pendingRetryCount > 0 && (
+          <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white animate-pulse">
+            {pendingRetryCount}
+          </span>
+        )}
       </button>
 
       {/* Minimal Floating "Back" Pill When Inspecting a Revealed Crystal Ornament */}

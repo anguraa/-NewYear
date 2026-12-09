@@ -219,6 +219,43 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.46);
   }
+
+  /**
+   * Festive firework pop + sparkling crackle trail for the 3D Fireworks Show!
+   */
+  public playFireworkBurst() {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // Deep boom pop
+    const boom = ctx.createOscillator();
+    const bg = ctx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(160, now);
+    boom.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+    bg.gain.setValueAtTime(0.24, now);
+    bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    boom.connect(bg);
+    bg.connect(ctx.destination);
+    boom.start(now);
+    boom.stop(now + 0.3);
+
+    // Shimmering crackle shower
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(2800, now);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.001, now);
+    ng.gain.exponentialRampToValueAtTime(0.22, now + 0.03);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+    src.connect(hp);
+    hp.connect(ng);
+    ng.connect(ctx.destination);
+    src.start(now, Math.random() * 0.4, 0.7);
+  }
 }
 
 export const soundEngine = new SoundEngine();

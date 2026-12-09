@@ -23,6 +23,8 @@ interface GiftFlowModalProps {
   hasAlreadyOpened: boolean;
   previousOutcome?: DrawOutcome;
   locationNote: string;
+  retryRequested?: boolean;
+  onRequestRetry?: (message: string) => void;
   onClose: () => void;
   onConfirmDraw: () => DrawOutcome;
   onClaimPrize: (prizeId: string) => void;
@@ -67,6 +69,8 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
   hasAlreadyOpened,
   previousOutcome,
   locationNote,
+  retryRequested = false,
+  onRequestRetry,
   onClose,
   onConfirmDraw,
   onClaimPrize,
@@ -81,6 +85,8 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
   const [outcome, setOutcome] = useState<DrawOutcome | null>(null);
   const [prankRevealed, setPrankRevealed] = useState(false);
   const [claimDecision, setClaimDecision] = useState<'pending' | 'claimed' | 'declined'>('pending');
+  const [retryNote, setRetryNote] = useState('');
+  const [retrySentLocal, setRetrySentLocal] = useState(false);
   const timersRef = useRef<number[]>([]);
   const drawFiredRef = useRef(false);
   const iosHapticLabelRef = useRef<HTMLLabelElement>(null);
@@ -104,6 +110,8 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
     drawFiredRef.current = false;
     setPrankRevealed(false);
     setClaimDecision('pending');
+    setRetryNote('');
+    setRetrySentLocal(false);
     setChestPhase('closed');
     setTapCount(0);
     setTapPulse(0);
@@ -245,6 +253,40 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                     {outcome.headline}
                   </div>
                   <div className="text-xs text-[#e8dfd0]/70">{outcome.message}</div>
+                </div>
+              )}
+
+              {onRequestRetry && outcome?.type !== 'win' && (
+                <div className="p-3.5 rounded-2xl bg-amber-400/10 border border-amber-300/30 space-y-2.5 text-left">
+                  {retryRequested || retrySentLocal ? (
+                    <div className="text-center text-xs font-bold text-amber-200 py-1">
+                      ⏳ მოთხოვნა გაგზავნილია — დაელოდე ადმინის დადასტურებას!
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-[11px] font-semibold text-amber-200">
+                        🙏 გინდა კიდევ 1 შანსი? გაუგზავნე მოთხოვნა ადმინს:
+                      </p>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={retryNote}
+                        onChange={(e) => setRetryNote(e.target.value)}
+                        placeholder="მოკლე მინაწერი (არასავალდებულო, მაგ: გიო ვარ)"
+                        className="w-full rounded-xl border border-white/20 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-white/45 outline-none focus:border-[#f0d18c]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onRequestRetry(retryNote);
+                          setRetrySentLocal(true);
+                        }}
+                        className="w-full py-2.5 rounded-xl bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/45 text-amber-100 text-xs font-extrabold transition cursor-pointer"
+                      >
+                        🙏 მოითხოვე +1 ცდა
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -499,6 +541,36 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                           {outcome.prankReveal}
                         </motion.div>
                       )}
+                      {onRequestRetry && (
+                        <div className="p-3 rounded-2xl bg-amber-400/10 border border-amber-300/30 space-y-2 text-left">
+                          {retryRequested || retrySentLocal ? (
+                            <div className="text-center text-xs font-bold text-amber-200 py-0.5">
+                              ⏳ მოთხოვნა გაგზავნილია — დაელოდე ადმინს!
+                            </div>
+                          ) : (
+                            <>
+                              <input
+                                type="text"
+                                maxLength={40}
+                                value={retryNote}
+                                onChange={(e) => setRetryNote(e.target.value)}
+                                placeholder="ვინ ხარ? (არასავალდებულო, მაგ: გიო)"
+                                className="w-full rounded-xl border border-white/20 bg-black/40 px-3 py-1.5 text-xs text-white placeholder:text-white/45 outline-none focus:border-[#f0d18c]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onRequestRetry(retryNote);
+                                  setRetrySentLocal(true);
+                                }}
+                                className="w-full py-2 rounded-xl bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/45 text-amber-100 text-xs font-extrabold transition cursor-pointer"
+                              >
+                                🙏 მოითხოვე კიდევ 1 ცდა
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                       <button
                         onClick={onClose}
                         className="w-full py-2.5 rounded-full bg-white/[0.06] hover:bg-white/12 border border-white/10 text-[#f5ead4] text-sm font-medium cursor-pointer"
@@ -527,6 +599,36 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
                           <RotateCw className="w-4 h-4" />
                           <span>დააბზრიალე ნაძვის ხე 🎄</span>
                         </motion.button>
+                      )}
+                      {onRequestRetry && (
+                        <div className="p-3 rounded-2xl bg-amber-400/10 border border-amber-300/30 space-y-2 text-left">
+                          {retryRequested || retrySentLocal ? (
+                            <div className="text-center text-xs font-bold text-amber-200 py-0.5">
+                              ⏳ მოთხოვნა გაგზავნილია — დაელოდე ადმინს!
+                            </div>
+                          ) : (
+                            <>
+                              <input
+                                type="text"
+                                maxLength={40}
+                                value={retryNote}
+                                onChange={(e) => setRetryNote(e.target.value)}
+                                placeholder="ვინ ხარ? (არასავალდებულო, მაგ: გიო)"
+                                className="w-full rounded-xl border border-white/20 bg-black/40 px-3 py-1.5 text-xs text-white placeholder:text-white/45 outline-none focus:border-[#f0d18c]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onRequestRetry(retryNote);
+                                  setRetrySentLocal(true);
+                                }}
+                                className="w-full py-2 rounded-xl bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/45 text-amber-100 text-xs font-extrabold transition cursor-pointer"
+                              >
+                                🙏 მოითხოვე კიდევ 1 ცდა
+                              </button>
+                            </>
+                          )}
+                        </div>
                       )}
                       <button
                         onClick={onClose}

@@ -59,6 +59,12 @@ export interface DeviceRecord {
   openedAt?: string;
   outcome?: DrawOutcome;
   userAgentShort: string;
+  /** User requested +1 extra open after losing / locking */
+  retryRequested?: boolean;
+  retryMessage?: string;
+  retryRequestedAt?: string;
+  /** Admin-assigned guaranteed prize for THIS specific phone's next draw */
+  forcedPrizeId?: string;
 }
 
 export interface ClaimRecord {
@@ -129,6 +135,8 @@ export interface AdminConfig {
   giveawayPaused?: boolean;
   defaultAllowedOpens?: number;
   welcomeHeadline?: string;
+  /** Optional one-shot global guaranteed prize for the very next gift draw */
+  nextGuaranteedPrizeId?: string;
   configUpdatedAt: number;
 }
 
@@ -146,6 +154,7 @@ export interface HolidayAppState {
   giveawayPaused?: boolean;
   defaultAllowedOpens?: number;
   welcomeHeadline?: string;
+  nextGuaranteedPrizeId?: string;
   configUpdatedAt?: number;
   updatedAt?: number;
 }

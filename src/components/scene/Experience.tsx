@@ -5,13 +5,14 @@ import { CameraControls, Environment, Lightformer } from '@react-three/drei';
 import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
 import { PhotoOrnamentData } from '../../data/ornamentConfig';
 import { GiftHotspot, RoomGalleryItem } from '../../types/holiday';
-import { PhotorealTree } from './PhotorealTree';
+import { LightingTheme, PhotorealTree } from './PhotorealTree';
 import { PhotoOrnaments } from './PhotoOrnaments';
 import { CozyRoom } from './CozyRoom';
 import { Fireplace } from './Fireplace';
 import { SnowSystem } from './SnowSystem';
 import { HolidayTrain } from './HolidayTrain';
 import { BreakableBaubles3D } from './BreakableBaubles3D';
+import { Fireworks3D } from './Fireworks3D';
 
 interface ExperienceProps {
   isMobile: boolean;
@@ -22,7 +23,10 @@ interface ExperienceProps {
   findNextSignal: number;
   shakeSignal: number;
   spinSignal: number;
+  fireworksSignal: number;
+  lightingTheme: LightingTheme;
   onTreeShake: () => void;
+  onSecretDiscover: (key: 'cat' | 'train' | 'moon') => void;
   brokenOrnaments: string[];
   onBreakOrnament: (id: string) => void;
   onSelectGift: (gift: GiftHotspot) => void;
@@ -38,7 +42,10 @@ export const Experience: React.FC<ExperienceProps> = ({
   findNextSignal,
   shakeSignal,
   spinSignal,
+  fireworksSignal,
+  lightingTheme,
   onTreeShake,
+  onSecretDiscover,
   brokenOrnaments,
   onBreakOrnament,
   onSelectGift,
@@ -207,24 +214,27 @@ export const Experience: React.FC<ExperienceProps> = ({
   };
 
   const shadowRes = isMobile ? 1024 : 2048;
+  const bgHex = lightingTheme === 'frost' ? '#0e1726' : lightingTheme === 'party' ? '#170f1d' : '#18100d';
+  const treeGlowLow = lightingTheme === 'frost' ? '#8ecaff' : lightingTheme === 'party' ? '#ff7096' : '#ffad42';
+  const treeGlowHigh = lightingTheme === 'frost' ? '#d4eeff' : lightingTheme === 'party' ? '#4de69a' : '#ffca6e';
 
   return (
     <>
-      <color attach="background" args={['#18100d']} />
-      <fogExp2 attach="fog" args={['#18100d', 0.034]} />
+      <color attach="background" args={[bgHex]} />
+      <fogExp2 attach="fog" args={[bgHex, 0.032]} />
 
       <Environment resolution={256}>
-        <Lightformer form="rect" intensity={2.2} color="#ffe3b5" position={[4, 6, 5]} scale={[6, 4, 1]} target={[0, 2, 0]} />
+        <Lightformer form="rect" intensity={2.2} color={lightingTheme === 'frost' ? '#d4ecff' : '#ffe3b5'} position={[4, 6, 5]} scale={[6, 4, 1]} target={[0, 2, 0]} />
         <Lightformer form="circle" intensity={3.4} color="#ff852b" position={[-6, 2, -4]} scale={4.5} target={[0, 2, 0]} />
         <Lightformer form="rect" intensity={2.4} color="#9bc8ff" position={[6, 4, -5]} scale={[4, 6, 1]} target={[0, 2, 0]} />
         <Lightformer form="ring" intensity={0.7} color="#5e3a24" position={[0, -4, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={10} />
       </Environment>
 
-      <hemisphereLight args={['#b8d0ee', '#382215', 0.68]} />
+      <hemisphereLight args={[lightingTheme === 'frost' ? '#cce4ff' : '#b8d0ee', '#382215', 0.68]} />
       <directionalLight
         position={[5.2, 8.4, 6.2]}
         intensity={1.35}
-        color="#ffe5be"
+        color={lightingTheme === 'frost' ? '#dceeff' : '#ffe5be'}
         castShadow
         shadow-mapSize={[shadowRes, shadowRes]}
         shadow-camera-near={1}
@@ -235,8 +245,8 @@ export const Experience: React.FC<ExperienceProps> = ({
         shadow-camera-bottom={-3}
         shadow-bias={-0.0005}
       />
-      <pointLight position={[0.55, 1.9, 2.25]} color="#ffad42" intensity={2.2} distance={6.5} decay={1.7} />
-      <pointLight position={[0.55, 3.8, 2.25]} color="#ffca6e" intensity={1.7} distance={5.8} decay={1.7} />
+      <pointLight position={[0.55, 1.9, 2.25]} color={treeGlowLow} intensity={2.2} distance={6.5} decay={1.7} />
+      <pointLight position={[0.55, 3.8, 2.25]} color={treeGlowHigh} intensity={1.7} distance={5.8} decay={1.7} />
 
       {/* Silky-smooth responsive touch controls with native boundaryEnclosesCamera (zero wall sticking!) */}
       <CameraControls
@@ -262,16 +272,18 @@ export const Experience: React.FC<ExperienceProps> = ({
         }}
       >
         <Suspense fallback={null}>
-          <CozyRoom onSelectMedia={onSelectMedia} />
+          <CozyRoom onSelectMedia={onSelectMedia} onSecretDiscover={onSecretDiscover} />
         </Suspense>
         <Fireplace />
         <PhotorealTree
           isMobile={isMobile}
           shakeSignal={shakeSignal}
+          lightingTheme={lightingTheme}
           onTreeShake={onTreeShake}
           onSelectGift={handleGiftFocus}
         />
-        <HolidayTrain />
+        <HolidayTrain onSecretTap={() => onSecretDiscover('train')} />
+        <Fireworks3D triggerSignal={fireworksSignal} />
         <BreakableBaubles3D brokenIds={brokenOrnaments} onBreak={onBreakOrnament} />
         <PhotoOrnaments
           ornaments={ornaments}
