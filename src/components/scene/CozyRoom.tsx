@@ -259,6 +259,118 @@ const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
   );
 };
 
+/**
+ * Large, Ultra-Crisp Glowing New Year Countdown Mural mounted on the photo-free front wall.
+ * High-res 1024x384 CanvasTexture updated every second — crystal clear from anywhere in the room!
+ */
+const WallCountdownMural: React.FC = () => {
+  const { tex, draw } = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 384;
+    const ctx = canvas.getContext('2d')!;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+
+    const render = () => {
+      const now = new Date();
+      const nextYear = now.getFullYear() + 1;
+      const target = new Date(nextYear, 0, 1, 0, 0, 0).getTime();
+      const diff = Math.max(0, target - now.getTime());
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const mins = Math.floor((diff / (1000 * 60)) % 60);
+      const secs = Math.floor((diff / 1000) % 60);
+      const pad = (n: number) => String(n).padStart(2, '0');
+
+      ctx.clearRect(0, 0, 1024, 384);
+
+      // Subtle warm dark vignette plaque blending seamlessly into the wall
+      const bg = ctx.createLinearGradient(0, 0, 0, 384);
+      bg.addColorStop(0, 'rgba(26, 18, 13, 0.88)');
+      bg.addColorStop(0.5, 'rgba(18, 12, 9, 0.94)');
+      bg.addColorStop(1, 'rgba(26, 18, 13, 0.88)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1024, 384);
+
+      // Double gold ornamental architectural border
+      ctx.strokeStyle = 'rgba(240, 209, 140, 0.72)';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(16, 16, 992, 352);
+      ctx.strokeStyle = 'rgba(240, 209, 140, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(28, 28, 968, 328);
+
+      // Festive Georgian header
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(240, 209, 140, 0.55)';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#f5d896';
+      ctx.font = '700 40px "Noto Serif Georgian", Georgia, serif';
+      ctx.fillText(`✦   ახალ ${nextYear} წლამდე დარჩა   ✦`, 512, 82);
+
+      // Huge, ultra-sharp luminous golden digits
+      ctx.shadowColor = 'rgba(255, 205, 100, 0.9)';
+      ctx.shadowBlur = 24;
+      ctx.fillStyle = '#fff9e6';
+      ctx.font = '700 124px "Courier New", Consolas, monospace';
+      ctx.fillText(`${pad(days)} : ${pad(hours)} : ${pad(mins)} : ${pad(secs)}`, 512, 212);
+      ctx.shadowBlur = 0;
+
+      // Crisp unit labels directly beneath each number column
+      ctx.fillStyle = '#e8c97d';
+      ctx.font = '600 30px "Noto Sans Georgian", sans-serif';
+      ctx.fillText('დღე', 162, 314);
+      ctx.fillText('საათი', 394, 314);
+      ctx.fillText('წუთი', 630, 314);
+      ctx.fillText('წამი', 862, 314);
+
+      texture.needsUpdate = true;
+    };
+
+    render();
+    return { tex: texture, draw: render };
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(draw, 1000);
+    return () => {
+      window.clearInterval(id);
+      tex.dispose();
+    };
+  }, [draw, tex]);
+
+  return (
+    <group position={[0.55, 4.15, 13.48]} rotation={[0, Math.PI, 0]}>
+      {/* Gilded Brushed-Brass Outer Wall Frame */}
+      <mesh>
+        <boxGeometry args={[6.48, 2.52, 0.09]} />
+        <meshStandardMaterial color="#d4af5a" roughness={0.25} metalness={0.9} />
+      </mesh>
+      {/* Ultra-Sharp Luminous Countdown Surface */}
+      <mesh position={[0, 0, 0.052]}>
+        <planeGeometry args={[6.24, 2.32]} />
+        <meshBasicMaterial map={tex} toneMapped={false} />
+      </mesh>
+      {/* Two Warm Brass Picture Sconces Above the Countdown Board */}
+      {[-1.85, 1.85].map((sx, idx) => (
+        <mesh key={idx} position={[sx, 1.42, 0.18]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.032, 0.032, 0.68, 12]} />
+          <meshStandardMaterial
+            color="#d4af5a"
+            emissive="#ffcf78"
+            emissiveIntensity={0.85}
+            metalness={0.88}
+            roughness={0.2}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+};
+
 interface CozyRoomProps {
   onSelectMedia?: (item: RoomGalleryItem) => void;
   onSecretDiscover?: (key: 'cat' | 'moon') => void;
@@ -383,6 +495,9 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia, onSecretDisco
         <planeGeometry args={[22, 9.8]} />
         <meshStandardMaterial color="#25201d" roughness={0.88} side={THREE.FrontSide} />
       </mesh>
+
+      {/* Large Glowing New Year Countdown Mounted on the Photo-Free Front Wall */}
+      <WallCountdownMural />
       {/* Left wall (faces +X into room) */}
       <mesh position={[-10.2, 4.9, 4.0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
         <planeGeometry args={[20.5, 9.8]} />
