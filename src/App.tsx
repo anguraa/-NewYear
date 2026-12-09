@@ -52,8 +52,30 @@ function getRoute(): '/' | '/qr' {
   return '/';
 }
 
+const OWNER_DEVICE_KEY = 'qr_holiday_owner_device_v1';
+
+function detectOwnerDevice(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('admin') === '1' || window.location.hash.includes('admin')) {
+      localStorage.setItem(OWNER_DEVICE_KEY, '1');
+      if (params.has('admin')) {
+        params.delete('admin');
+        const qs = params.toString();
+        const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+      return true;
+    }
+    return localStorage.getItem(OWNER_DEVICE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const App: React.FC = () => {
   const [route, setRoute] = useState<'/' | '/qr'>(getRoute);
+  const [isOwnerDevice, setIsOwnerDevice] = useState<boolean>(() => detectOwnerDevice());
   const [deviceId, setDeviceId] = useState<string>(() => getOrCreateDeviceId());
   const [fingerprint] = useState<string>(() => getDeviceFingerprint());
   const [appState, setAppState] = useState<HolidayAppState>(() => loadLocalCache());
@@ -638,6 +660,7 @@ export const App: React.FC = () => {
         secretCount={secretFound.length}
         fireworksToast={fireworksToast}
         retryApprovedBanner={retryApprovedBanner}
+        isOwnerDevice={isOwnerDevice}
         pendingRetryCount={pendingRetryCount}
         initialVisitorName={getSavedVisitorName()}
         onSaveVisitorName={handleSaveVisitorName}
@@ -692,6 +715,23 @@ export const App: React.FC = () => {
         onSetDeviceForcedPrize={handleSetDeviceForcedPrize}
         onDeleteClaim={handleDeleteClaim}
         onClearAllDevices={handleClearAllDevices}
+        onAdminUnlocked={() => {
+          try {
+            localStorage.setItem(OWNER_DEVICE_KEY, '1');
+          } catch {
+            // ignore
+          }
+          setIsOwnerDevice(true);
+        }}
+        onHideAdminOnThisDevice={() => {
+          try {
+            localStorage.removeItem(OWNER_DEVICE_KEY);
+          } catch {
+            // ignore
+          }
+          setIsOwnerDevice(false);
+          setIsAdminOpen(false);
+        }}
         onOpenPoster={() => {
           setIsAdminOpen(false);
           navigate('/qr');

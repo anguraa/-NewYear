@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Clock,
   Gift,
   Palette,
   QrCode,
@@ -28,6 +27,7 @@ interface MobileHUDProps {
   secretCount: number;
   fireworksToast: boolean;
   retryApprovedBanner: boolean;
+  isOwnerDevice: boolean;
   pendingRetryCount: number;
   initialVisitorName?: string;
   onSaveVisitorName: (name: string) => void;
@@ -41,22 +41,6 @@ interface MobileHUDProps {
   onOpenAdmin: () => void;
 }
 
-function getNewYearCountdown() {
-  const now = new Date();
-  const nextYear = now.getFullYear() + 1;
-  const target = new Date(nextYear, 0, 1, 0, 0, 0).getTime();
-  const diff = Math.max(0, target - now.getTime());
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  const mins = Math.floor((diff / (1000 * 60)) % 60);
-  const secs = Math.floor((diff / 1000) % 60);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return {
-    nextYear,
-    text: `${days}დ ${pad(hours)}:${pad(mins)}:${pad(secs)}`,
-  };
-}
-
 export const MobileHUD: React.FC<MobileHUDProps> = ({
   ready,
   selectedOrnament,
@@ -66,6 +50,7 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
   secretCount,
   fireworksToast,
   retryApprovedBanner,
+  isOwnerDevice,
   pendingRetryCount,
   initialVisitorName = '',
   onSaveVisitorName,
@@ -80,7 +65,23 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
 }) => {
   const [progress, setProgress] = useState(24);
   const [visitorNameInput] = useState(initialVisitorName);
-  const [countdown, setCountdown] = useState(() => getNewYearCountdown());
+  const secretTapCountRef = useRef(0);
+  const secretTapTimerRef = useRef<number | null>(null);
+
+  const handleSecretAdminTap = () => {
+    secretTapCountRef.current += 1;
+    if (secretTapTimerRef.current) {
+      window.clearTimeout(secretTapTimerRef.current);
+    }
+    if (secretTapCountRef.current >= 5) {
+      secretTapCountRef.current = 0;
+      onOpenAdmin();
+      return;
+    }
+    secretTapTimerRef.current = window.setTimeout(() => {
+      secretTapCountRef.current = 0;
+    }, 2200);
+  };
   const [musicOn, setMusicOn] = useState(audioEngine.musicEnabled);
   const [trainOn, setTrainOn] = useState(audioEngine.trainEnabled);
   const [musicVol, setMusicVol] = useState(Math.round(audioEngine.musicVolume * 100));
@@ -129,13 +130,6 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
     }, 120);
     return () => window.clearInterval(id);
   }, [ready]);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setCountdown(getNewYearCountdown());
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const themeBadge =
     lightingTheme === 'frost'
@@ -214,8 +208,11 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
 
       {/* Top Bar — 2-Row Centered Stack on Mobile (Zero Clipping on 360px/375px/390px!), Classic Single Row on Desktop */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-2 px-3 sm:px-4 pt-[max(0.6rem,env(safe-area-inset-top))]">
-        {/* Clear QR Entry Gift Prompt */}
-        <div className="pointer-events-auto flex items-center justify-center sm:justify-start gap-2 rounded-full border border-[#f0d18c]/35 bg-[#180f0c]/78 px-3.5 py-1.5 sm:py-2 backdrop-blur-xl shadow-lg w-full max-w-[350px] sm:w-auto sm:max-w-none">
+        {/* Clear QR Entry Gift Prompt (5 rapid taps also opens Admin Gate discreetly) */}
+        <div
+          onClick={handleSecretAdminTap}
+          className="pointer-events-auto flex items-center justify-center sm:justify-start gap-2 rounded-full border border-[#f0d18c]/35 bg-[#180f0c]/78 px-3.5 py-1.5 sm:py-2 backdrop-blur-xl shadow-lg w-full max-w-[350px] sm:w-auto sm:max-w-none select-none"
+        >
           <Gift className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#f0d18c] shrink-0 animate-bounce" />
           <span className="text-[11px] sm:text-xs font-semibold text-[#f7f0e2] text-center sm:text-left leading-tight">
             {adminTestMode
@@ -403,19 +400,14 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
         </div>
       )}
 
-      {/* Bottom-Left Compact Live New Year Countdown + Secret Easter Egg Counter */}
-      <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3.5 z-20 flex flex-col items-start gap-1.5">
-        {secretCount > 0 && secretCount < 3 && (
+      {/* Bottom-Left Secret Easter Egg Progress (only shown when 1/3 or 2/3 discovered) */}
+      {secretCount > 0 && secretCount < 3 && (
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3.5 z-20">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-[#180f0c]/80 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-xl shadow-lg">
             <span>✨ საიდუმლო: {secretCount}/3</span>
           </div>
-        )}
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/25 bg-[#180f0c]/75 px-3 py-1.5 text-[11px] font-semibold text-[#f5ead4] backdrop-blur-xl shadow-lg">
-          <Clock className="h-3 w-3 text-[#f0d18c]" />
-          <span className="text-[#f0d18c]/85">{countdown.nextYear}-მდე:</span>
-          <span className="font-mono font-bold text-[#fff8e8]">{countdown.text}</span>
         </div>
-      </div>
+      )}
 
       {/* Floating Celebration Toasts (Retry Approved / Secret Fireworks) */}
       {(retryApprovedBanner || fireworksToast) && (
@@ -433,22 +425,24 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
         </div>
       )}
 
-      {/* Bottom-Right Discreet Visible Admin Panel Button */}
-      <button
-        type="button"
-        onClick={onOpenAdmin}
-        aria-label="ადმინ პანელი"
-        title="ადმინ პანელი"
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3.5 z-30 inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/30 bg-[#180f0c]/75 px-3.5 py-2 text-xs font-bold text-[#f0d18c] backdrop-blur-xl shadow-lg hover:bg-[#f0d18c] hover:text-[#18100d] transition-colors cursor-pointer"
-      >
-        <ShieldCheck className="h-3.5 w-3.5" />
-        <span>ადმინი</span>
-        {pendingRetryCount > 0 && (
-          <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white animate-pulse">
-            {pendingRetryCount}
-          </span>
-        )}
-      </button>
+      {/* Bottom-Right Admin Panel Button — VISIBLE ONLY ON OWNER'S AUTHORIZED PHONE! */}
+      {isOwnerDevice && (
+        <button
+          type="button"
+          onClick={onOpenAdmin}
+          aria-label="ადმინ პანელი"
+          title="ადმინ პანელი"
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3.5 z-30 inline-flex items-center gap-1.5 rounded-full border border-[#f0d18c]/30 bg-[#180f0c]/75 px-3.5 py-2 text-xs font-bold text-[#f0d18c] backdrop-blur-xl shadow-lg hover:bg-[#f0d18c] hover:text-[#18100d] transition-colors cursor-pointer"
+        >
+          <ShieldCheck className="h-3.5 w-3.5" />
+          <span>ადმინი</span>
+          {pendingRetryCount > 0 && (
+            <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white animate-pulse">
+              {pendingRetryCount}
+            </span>
+          )}
+        </button>
+      )}
 
       {/* Minimal Floating "Back" Pill When Inspecting a Revealed Crystal Ornament */}
       {selectedOrnament && (

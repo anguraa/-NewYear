@@ -36,6 +36,114 @@ function createTravertineTexture() {
 }
 
 /**
+ * Luxury 3D Brass & Dark-Walnut Mantelpiece New Year Countdown Clock.
+ * Uses a live CanvasTexture updated once per second — zero HTML overlay,
+ * true 3D perspective right beneath the antique gold mirror on the oak mantel!
+ */
+const MantelCountdownClock: React.FC = () => {
+  const { tex, draw } = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 200;
+    const ctx = canvas.getContext('2d')!;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+
+    const renderClock = () => {
+      const now = new Date();
+      const nextYear = now.getFullYear() + 1;
+      const target = new Date(nextYear, 0, 1, 0, 0, 0).getTime();
+      const diff = Math.max(0, target - now.getTime());
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const mins = Math.floor((diff / (1000 * 60)) % 60);
+      const secs = Math.floor((diff / 1000) % 60);
+      const pad = (n: number) => String(n).padStart(2, '0');
+
+      // Deep warm espresso-obsidian dial background
+      const grad = ctx.createLinearGradient(0, 0, 0, 200);
+      grad.addColorStop(0, '#1a110b');
+      grad.addColorStop(0.5, '#120b07');
+      grad.addColorStop(1, '#1d130c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 200);
+
+      // Subtle inner brass hairline border
+      ctx.strokeStyle = 'rgba(240, 209, 140, 0.55)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(10, 10, 492, 180);
+
+      // Header label
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f0d18c';
+      ctx.font = '600 22px "Noto Serif Georgian", Georgia, serif';
+      ctx.fillText(`✦  ახალ ${nextYear} წლამდე  ✦`, 256, 44);
+
+      // Warm glowing digits
+      ctx.shadowColor = 'rgba(255, 198, 92, 0.85)';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#fff3cf';
+      ctx.font = '700 58px "Courier New", Consolas, monospace';
+      ctx.fillText(`${pad(days)} : ${pad(hours)} : ${pad(mins)} : ${pad(secs)}`, 256, 114);
+      ctx.shadowBlur = 0;
+
+      // Unit sub-labels aligned under each segment
+      ctx.fillStyle = 'rgba(240, 209, 140, 0.72)';
+      ctx.font = '600 16px "Noto Sans Georgian", sans-serif';
+      ctx.fillText('დღე', 92, 164);
+      ctx.fillText('საათი', 202, 164);
+      ctx.fillText('წუთი', 310, 164);
+      ctx.fillText('წამი', 420, 164);
+
+      texture.needsUpdate = true;
+    };
+
+    renderClock();
+    return { tex: texture, draw: renderClock };
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(draw, 1000);
+    return () => {
+      window.clearInterval(id);
+      tex.dispose();
+    };
+  }, [draw, tex]);
+
+  return (
+    <group position={[0, 2.86, 0.54]}>
+      {/* Stepped Dark-Walnut Pedestal Base resting cleanly on the oak mantel (y = 2.57) */}
+      <mesh position={[0, -0.255, 0]}>
+        <boxGeometry args={[1.18, 0.06, 0.22]} />
+        <meshStandardMaterial color="#2c1a10" roughness={0.38} metalness={0.12} />
+      </mesh>
+      {/* Brushed Brass Trim Strip on Base */}
+      <mesh position={[0, -0.22, 0.095]}>
+        <boxGeometry args={[1.14, 0.016, 0.035]} />
+        <meshStandardMaterial color="#dfb968" roughness={0.22} metalness={0.92} />
+      </mesh>
+      {/* Main Walnut & Brass Clock Body */}
+      <mesh position={[0, 0.02, 0]}>
+        <boxGeometry args={[1.1, 0.48, 0.16]} />
+        <meshStandardMaterial color="#321e13" roughness={0.36} metalness={0.14} />
+      </mesh>
+      {/* Gilded Brass Outer Bezel Frame */}
+      <mesh position={[0, 0.02, 0.075]}>
+        <boxGeometry args={[1.04, 0.42, 0.03]} />
+        <meshStandardMaterial color="#dfb968" roughness={0.22} metalness={0.94} />
+      </mesh>
+      {/* Live Glowing Countdown Dial Face */}
+      <mesh position={[0, 0.02, 0.093]}>
+        <planeGeometry args={[0.97, 0.36]} />
+        <meshBasicMaterial map={tex} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+};
+
+/**
  * Modern Luxury Architectural Fireplace:
  * - Smooth warm travertine/limewash chimney breast & marble hearth slab
  * - Matte-black steel recessed firebox with charred logs, glowing embers & GLSL flames
@@ -249,8 +357,11 @@ export const Fireplace: React.FC = () => {
         </group>
       ))}
 
+      {/* Luxury 3D Brass & Walnut New Year Countdown Clock Centered Under the Mirror */}
+      <MantelCountdownClock />
+
       {/* Antique Gold-Framed Round Mirror Hanging Above the Oak Mantel */}
-      <group position={[0, 4.12, 0.51]}>
+      <group position={[0, 4.18, 0.51]}>
         <mesh>
           <torusGeometry args={[0.72, 0.045, 14, 48]} />
           <meshStandardMaterial color="#dfb968" roughness={0.24} metalness={0.94} />

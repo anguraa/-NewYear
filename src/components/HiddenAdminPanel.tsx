@@ -50,6 +50,8 @@ interface HiddenAdminPanelProps {
   onSetDeviceForcedPrize: (deviceId: string, prizeId: string) => Promise<void>;
   onDeleteClaim: (claimId: string) => Promise<void>;
   onClearAllDevices: () => Promise<void>;
+  onAdminUnlocked: () => void;
+  onHideAdminOnThisDevice: () => void;
   onOpenPoster: () => void;
 }
 
@@ -75,6 +77,8 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
   onSetDeviceForcedPrize,
   onDeleteClaim,
   onClearAllDevices,
+  onAdminUnlocked,
+  onHideAdminOnThisDevice,
   onOpenPoster,
 }) => {
   const [pinInput, setPinInput] = useState('');
@@ -205,6 +209,7 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
     if (pinInput.trim() === OWNER_PASSWORD) {
       setUnlocked(true);
       setPinError('');
+      onAdminUnlocked();
     } else {
       setPinError('არასწორი პაროლი');
     }
@@ -520,6 +525,18 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                         <span>გატეხილი ბურთების აღდგენა</span>
                       </button>
                     </div>
+
+                    <button
+                      onClick={() => {
+                        setUnlocked(false);
+                        setPinInput('');
+                        onHideAdminOnThisDevice();
+                      }}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px] font-semibold text-white/65 hover:text-white transition"
+                    >
+                      <EyeOff className="h-3.5 w-3.5" />
+                      <span>დამალე „ადმინი“ ღილაკი ამ ტელეფონზე</span>
+                    </button>
 
                     {/* Preview Buttons */}
                     <div className="flex flex-wrap gap-2 pt-1">
