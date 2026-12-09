@@ -155,23 +155,6 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
               ⚠️ გაითვალისწინეთ: ერთი დასკანერებით მხოლოდ ერთი საჩუქრის ყუთის არჩევისა და გახსნის შესაძლებლობა გაქვთ — აირჩიეთ ყურადღებით!
             </div>
 
-            <div className="text-left">
-              <label className="mb-1 block text-[11px] font-semibold text-[#ffe39c] [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">
-                👤 შენი სახელი (საჩუქრის მისაღებად):
-              </label>
-              <input
-                type="text"
-                value={visitorNameInput}
-                onChange={(e) => setVisitorNameInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') dismissWelcome();
-                }}
-                placeholder="მაგ: ნინო, გიორგი..."
-                maxLength={40}
-                className="w-full rounded-xl border border-[#f0d18c]/45 bg-black/50 px-3.5 py-2.5 text-sm text-white placeholder-white/45 outline-none focus:border-[#ffe39c]"
-              />
-            </div>
-
             <button
               type="button"
               onClick={dismissWelcome}

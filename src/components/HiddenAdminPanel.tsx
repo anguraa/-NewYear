@@ -228,13 +228,27 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
     }
   };
 
+  const persistNow = async (next: HolidayAppState) => {
+    setDraft(next);
+    setSaving(true);
+    setSaveFeedback('idle');
+    try {
+      const ok = await onSaveConfig(next);
+      setIsDirty(!ok);
+      setSaveFeedback(ok ? 'saved' : 'error');
+      if (ok) window.setTimeout(() => setSaveFeedback('idle'), 3000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleAddPrize = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPrizeName.trim()) return;
-    updateDraft((prev) => ({
-      ...prev,
+    const next: HolidayAppState = {
+      ...draft,
       prizes: [
-        ...prev.prizes,
+        ...draft.prizes,
         {
           id: `prize-${Date.now()}`,
           name: newPrizeName.trim(),
@@ -246,21 +260,22 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
           active: true,
         },
       ],
-    }));
+    };
     setNewPrizeName('');
     setNewPrizeDesc('');
     setNewPrizeStock(2);
     setNewPrizeWeight(15);
     setNewPrizeImage('');
+    void persistNow(next);
   };
 
   const handleAddBluff = (e: React.FormEvent) => {
     e.preventDefault();
     if (!bluffMessage.trim()) return;
-    updateDraft((prev) => ({
-      ...prev,
+    const next: HolidayAppState = {
+      ...draft,
       bluffOutcomes: [
-        ...(prev.bluffOutcomes || []),
+        ...(draft.bluffOutcomes || []),
         {
           id: `bluff-${Date.now()}`,
           headline: bluffHeadline.trim() || 'სიურპრიზი... 😅',
@@ -269,11 +284,12 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
           revealText: bluffRevealText.trim() || undefined,
         },
       ],
-    }));
+    };
     setBluffHeadline('');
     setBluffMessage('');
     setBluffBtnText('');
     setBluffRevealText('');
+    void persistNow(next);
   };
 
   const formatTime = (iso?: string) => {
@@ -693,10 +709,10 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                               </button>
                               <button
                                 onClick={() =>
-                                  updateDraft((prev) => ({
-                                    ...prev,
-                                    prizes: prev.prizes.filter((x) => x.id !== p.id),
-                                  }))
+                                  void persistNow({
+                                    ...draft,
+                                    prizes: draft.prizes.filter((x) => x.id !== p.id),
+                                  })
                                 }
                                 title="წაშლა"
                                 className="rounded-lg border border-red-400/30 bg-red-500/10 p-1.5 text-red-300"
@@ -902,10 +918,10 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                           </div>
                           <button
                             onClick={() =>
-                              updateDraft((prev) => ({
-                                ...prev,
-                                bluffOutcomes: prev.bluffOutcomes.filter((x) => x.id !== b.id),
-                              }))
+                              void persistNow({
+                                ...draft,
+                                bluffOutcomes: draft.bluffOutcomes.filter((x) => x.id !== b.id),
+                              })
                             }
                             className="rounded-lg border border-red-400/30 bg-red-500/10 p-1.5 text-red-300"
                           >

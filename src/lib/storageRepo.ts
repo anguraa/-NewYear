@@ -193,6 +193,42 @@ export function getDetailedDeviceModel(): string {
   return `${getShortUA()} • ${scr}`;
 }
 
+/**
+ * Uses Client Hints High-Entropy API on Android Chrome to reveal the REAL hardware model
+ * (e.g. "SM-S918B", "Pixel 8 Pro", "Redmi Note 13") even when User-Agent is reduced to "K"!
+ */
+export async function resolveHighEntropyDeviceModel(): Promise<string> {
+  const fallback = getDetailedDeviceModel();
+  try {
+    const navAny = navigator as Navigator & {
+      userAgentData?: {
+        getHighEntropyValues?: (hints: string[]) => Promise<{
+          model?: string;
+          platform?: string;
+          platformVersion?: string;
+        }>;
+      };
+    };
+    if (navAny.userAgentData?.getHighEntropyValues) {
+      const info = await navAny.userAgentData.getHighEntropyValues([
+        'model',
+        'platform',
+        'platformVersion',
+      ]);
+      const model = (info.model || '').trim();
+      const plat = (info.platform || '').trim();
+      const ver = (info.platformVersion || '').split('.')[0] || '';
+      const scr = `${window.screen?.width || 0}×${window.screen?.height || 0}`;
+      if (model) {
+        return `${model} • ${plat}${ver ? ` ${ver}` : ''} • ${scr}`;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
+
 export function getSavedVisitorName(): string {
   try {
     return (localStorage.getItem(VISITOR_NAME_KEY) || '').trim();
@@ -455,7 +491,7 @@ export async function recordDeviceVisitAtomic(
   const defaultAllowed = Math.max(1, state.defaultAllowedOpens ?? 1);
 
   const savedName = getSavedVisitorName();
-  const detailedModel = getDetailedDeviceModel();
+  const detailedModel = await resolveHighEntropyDeviceModel();
 
   const updatedDevice: DeviceRecord = existing
     ? {

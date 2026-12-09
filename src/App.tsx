@@ -236,8 +236,19 @@ export const App: React.FC = () => {
     const now = new Date().toISOString();
     let preview: DrawOutcome;
     if (type === 'win') {
-      const samplePrize =
-        appState.prizes[Math.floor(Math.random() * Math.max(1, appState.prizes.length))];
+      // Pick ONLY from active prizes that have remaining stock, using live configured weights!
+      const activePool = appState.prizes.filter((p) => p.active !== false && p.totalStock > 0);
+      const pool = activePool.length > 0 ? activePool : appState.prizes;
+      const totalW = pool.reduce((s, p) => s + Math.max(1, p.weight || 15), 0);
+      let roll = Math.random() * totalW;
+      let samplePrize = pool[0];
+      for (const p of pool) {
+        roll -= Math.max(1, p.weight || 15);
+        if (roll <= 0) {
+          samplePrize = p;
+          break;
+        }
+      }
       preview = {
         type: 'win',
         prizeId: samplePrize?.id,
@@ -249,21 +260,51 @@ export const App: React.FC = () => {
         timestamp: now,
       };
     } else if (type === 'prank') {
-      preview = {
-        type: 'prank',
-        headline: 'სიურპრიზი... 👀',
-        message: EXACT_COPY.prankInitial,
-        prankReveal: EXACT_COPY.prankReveal,
-        timestamp: now,
-      };
+      // Read LIVE from Admin's current bluffOutcomes list (NEVER hardcoded deleted texts!)
+      const pranks = appState.bluffOutcomes.filter((b) => Boolean(b.revealText));
+      const picked =
+        pranks.length > 0
+          ? pranks[Math.floor(Math.random() * pranks.length)]
+          : appState.bluffOutcomes[0];
+      preview = picked
+        ? {
+            type: picked.revealText ? 'prank' : 'loss1',
+            headline: picked.headline,
+            message: picked.message,
+            prankButtonText: picked.revealButtonText || 'ნახე განაცხადის ნომერი',
+            prankReveal: picked.revealText,
+            prizeImages: picked.image ? [picked.image] : undefined,
+            allowTreeSpinAction: picked.allowTreeSpinAction,
+            timestamp: now,
+          }
+        : {
+            type: 'loss1',
+            headline: 'ბლეფ ტექსტები ცარიელია',
+            message: 'დაამატე ბლეფ ტექსტი ადმინ პანელიდან.',
+            timestamp: now,
+          };
     } else {
-      preview = {
-        type: 'loss3',
-        headline: 'სამაგიეროდ ნაძვის ხე გვაქვს! 🎄',
-        message: EXACT_COPY.loss3,
-        allowTreeSpinAction: true,
-        timestamp: now,
-      };
+      // Read LIVE from Admin's current non-prank bluffOutcomes list!
+      const losses = appState.bluffOutcomes.filter((b) => !b.revealText);
+      const picked =
+        losses.length > 0
+          ? losses[Math.floor(Math.random() * losses.length)]
+          : appState.bluffOutcomes[0];
+      preview = picked
+        ? {
+            type: picked.allowTreeSpinAction ? 'loss3' : 'loss1',
+            headline: picked.headline,
+            message: picked.message,
+            prizeImages: picked.image ? [picked.image] : undefined,
+            allowTreeSpinAction: picked.allowTreeSpinAction,
+            timestamp: now,
+          }
+        : {
+            type: 'loss3',
+            headline: 'ბლეფ ტექსტები ცარიელია',
+            message: 'დაამატე ბლეფ ტექსტი ადმინ პანელიდან.',
+            timestamp: now,
+          };
     }
     setAdminTestMode(true);
     setForcedPreviewOutcome(preview);

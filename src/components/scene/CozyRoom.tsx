@@ -685,56 +685,6 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
         <pointLight position={[0, -0.4, 0.9]} color="#ffcb7a" intensity={3.2} distance={13} decay={1.7} />
       </group>
 
-      {/* FESTIVE CHRISTMAS WREATH WITH VELVET BOW & FAIRY LIGHTS ABOVE FIREPLACE (Clean clearance from chimney) */}
-      <group position={[-3.18, 3.68, -4.06]} rotation={[0, 0.24, 0]}>
-        <mesh castShadow>
-          <torusGeometry args={[0.56, 0.16, 14, 32]} />
-          <meshStandardMaterial color="#164026" roughness={0.82} />
-        </mesh>
-        {/* Gold & Ruby Ornaments + Warm Lights Around the Wreath */}
-        {Array.from({ length: 12 }, (_, idx) => {
-          const a = (idx / 12) * Math.PI * 2;
-          const wx = Math.cos(a) * 0.56;
-          const wy = Math.sin(a) * 0.56;
-          return (
-            <group key={idx} position={[wx, wy, 0.14]}>
-              <mesh>
-                <sphereGeometry args={[idx % 2 === 0 ? 0.058 : 0.036, 10, 10]} />
-                {idx % 2 === 0 ? (
-                  <meshStandardMaterial
-                    color={idx % 4 === 0 ? '#c41e2e' : '#e6c068'}
-                    metalness={0.72}
-                    roughness={0.22}
-                  />
-                ) : (
-                  <meshBasicMaterial color="#ffe29a" toneMapped={false} />
-                )}
-              </mesh>
-            </group>
-          );
-        })}
-        {/* Red Velvet Bow at Bottom of Wreath */}
-        <mesh position={[-0.12, -0.56, 0.17]} rotation={[0, 0, 0.35]}>
-          <boxGeometry args={[0.24, 0.12, 0.06]} />
-          <meshStandardMaterial color="#9e1422" roughness={0.78} />
-        </mesh>
-        <mesh position={[0.12, -0.56, 0.17]} rotation={[0, 0, -0.35]}>
-          <boxGeometry args={[0.24, 0.12, 0.06]} />
-          <meshStandardMaterial color="#9e1422" roughness={0.78} />
-        </mesh>
-        <mesh position={[0, -0.56, 0.18]}>
-          <sphereGeometry args={[0.065, 10, 10]} />
-          <meshStandardMaterial color="#b91c1c" roughness={0.7} />
-        </mesh>
-      </group>
-
-      {/* WARM FESTIVE PILLOW & THROW ON ARMCHAIR + CANDLES ON SIDE TABLE */}
-      <group position={[-4.25, 0, -0.95]} rotation={[0, 0.72, 0]}>
-        <mesh position={[-0.18, 0.7, -0.16]} rotation={[-0.2, 0.25, -0.15]} castShadow>
-          <boxGeometry args={[0.38, 0.34, 0.14]} />
-          <meshStandardMaterial color="#8f1824" roughness={0.88} />
-        </mesh>
-      </group>
       <group position={[-3.05, 0.6, 0.05]}>
         {/* Warm Festive Pillar Candle beside Hot Cocoa */}
         <mesh position={[-0.14, 0.11, -0.08]}>
