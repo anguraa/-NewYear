@@ -21,6 +21,8 @@ interface MobileHUDProps {
   selectedOrnament: PhotoOrnamentData | null;
   adminTestMode: boolean;
   hasOpenedGift: boolean;
+  initialVisitorName?: string;
+  onSaveVisitorName: (name: string) => void;
   onBackFromOrnament: () => void;
   onResetView: () => void;
   onFindNext: () => void;
@@ -35,6 +37,8 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
   selectedOrnament,
   adminTestMode,
   hasOpenedGift,
+  initialVisitorName = '',
+  onSaveVisitorName,
   onBackFromOrnament,
   onResetView,
   onFindNext,
@@ -44,6 +48,7 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
   onOpenAdmin,
 }) => {
   const [progress, setProgress] = useState(24);
+  const [visitorNameInput, setVisitorNameInput] = useState(initialVisitorName);
   const [musicOn, setMusicOn] = useState(audioEngine.musicEnabled);
   const [trainOn, setTrainOn] = useState(audioEngine.trainEnabled);
   const [musicVol, setMusicVol] = useState(Math.round(audioEngine.musicVolume * 100));
@@ -58,6 +63,9 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
   });
 
   const dismissWelcome = () => {
+    if (visitorNameInput.trim()) {
+      onSaveVisitorName(visitorNameInput.trim());
+    }
     setShowWelcomeIntro(false);
     audioEngine.tryAutoStartAmbience();
     try {
@@ -145,6 +153,23 @@ export const MobileHUD: React.FC<MobileHUDProps> = ({
 
             <div className="rounded-2xl border border-amber-300/45 bg-black/40 backdrop-blur-sm px-3.5 py-2.5 text-[11px] sm:text-xs font-semibold leading-relaxed text-[#ffebb3] [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">
               ⚠️ გაითვალისწინეთ: ერთი დასკანერებით მხოლოდ ერთი საჩუქრის ყუთის არჩევისა და გახსნის შესაძლებლობა გაქვთ — აირჩიეთ ყურადღებით!
+            </div>
+
+            <div className="text-left">
+              <label className="mb-1 block text-[11px] font-semibold text-[#ffe39c] [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">
+                👤 შენი სახელი (საჩუქრის მისაღებად):
+              </label>
+              <input
+                type="text"
+                value={visitorNameInput}
+                onChange={(e) => setVisitorNameInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') dismissWelcome();
+                }}
+                placeholder="მაგ: ნინო, გიორგი..."
+                maxLength={40}
+                className="w-full rounded-xl border border-[#f0d18c]/45 bg-black/50 px-3.5 py-2.5 text-sm text-white placeholder-white/45 outline-none focus:border-[#ffe39c]"
+              />
             </div>
 
             <button

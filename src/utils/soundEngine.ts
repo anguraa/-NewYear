@@ -197,6 +197,28 @@ class SoundEngine {
       osc.stop(t + 1.1);
     });
   }
+
+  /**
+   * Cute playful cat "Meow + Purr" when tapping the sleeping ginger cat by the fireplace!
+   */
+  public playCatMeow() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(840, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(440, now + 0.42);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.09, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.44);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.46);
+  }
 }
 
 export const soundEngine = new SoundEngine();

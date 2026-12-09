@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import { ROOM_GALLERY_ITEMS } from '../../data/holidayData';
 import { RoomGalleryItem } from '../../types/holiday';
+import { soundEngine } from '../../utils/soundEngine';
 
 /**
  * Generates realistic 1024x1024 European Oak Herringbone Parquet albedo + bump textures
@@ -266,6 +267,11 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
   const { map: floorMap, bumpMap: floorBump } = useMemo(() => createLuxuryOakFloorTextures(), []);
   const rugMap = useMemo(() => createCreamRugTexture(), []);
   const steamRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const catBodyRef = useRef<THREE.Group>(null);
+  const catTailRef = useRef<THREE.Mesh>(null);
+  const catHopRef = useRef(0);
+  const sleighRef = useRef<THREE.Group>(null);
+  const sleighTriggerRef = useRef(0);
   const [hoveredFrame, setHoveredFrame] = useState<string | null>(null);
   const [
     picTreeTex,
@@ -293,7 +299,8 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
     './assets/gallery/photo-8.jpg',
   ]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
+    const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
     steamRefs.current.forEach((m, i) => {
       if (!m) return;
@@ -303,6 +310,36 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
       m.scale.setScalar(0.6 + p * 1.1);
       (m.material as THREE.MeshBasicMaterial).opacity = Math.sin(p * Math.PI) * 0.28;
     });
+
+    // Cozy sleeping ginger cat gentle breathing + tail flick + playful tap hop!
+    if (catHopRef.current > 0) {
+      catHopRef.current = Math.max(0, catHopRef.current - dt * 2.2);
+    }
+    if (catBodyRef.current) {
+      const breath = 1 + Math.sin(t * 2.1) * 0.035;
+      const hop = Math.sin(catHopRef.current * Math.PI) * 0.16;
+      catBodyRef.current.scale.set(1, breath + hop * 0.4, 1);
+      catBodyRef.current.position.y = 0.02 + hop;
+    }
+    if (catTailRef.current) {
+      catTailRef.current.rotation.y = Math.sin(t * 1.9 + catHopRef.current * 8) * 0.28;
+    }
+
+    // Flying Santa Sleigh gliding across the snowy winter window sky every ~18s (or when moon is tapped!)
+    if (sleighRef.current) {
+      const cycle = (t + sleighTriggerRef.current) % 18;
+      if (cycle < 4.5) {
+        const u = cycle / 4.5;
+        sleighRef.current.visible = true;
+        sleighRef.current.position.set(
+          THREE.MathUtils.lerp(-1.18, 1.18, u),
+          1.05 + Math.sin(u * Math.PI * 2) * 0.18,
+          -0.015
+        );
+      } else {
+        sleighRef.current.visible = false;
+      }
+    }
   });
 
   useEffect(() => {
@@ -340,24 +377,24 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
         <planeGeometry args={[20, 9.2]} />
         <meshStandardMaterial color="#2b2522" roughness={0.86} side={THREE.FrontSide} />
       </mesh>
-      {/* Front wall (faces -Z into room) */}
-      <mesh position={[0, 4.6, 11.8]} rotation={[0, Math.PI, 0]} receiveShadow>
-        <planeGeometry args={[20, 9.2]} />
+      {/* Front wall (faces -Z into room — expanded moderately to z=13.6 for full mobile portrait view!) */}
+      <mesh position={[0, 4.9, 13.6]} rotation={[0, Math.PI, 0]} receiveShadow>
+        <planeGeometry args={[22, 9.8]} />
         <meshStandardMaterial color="#25201d" roughness={0.88} side={THREE.FrontSide} />
       </mesh>
       {/* Left wall (faces +X into room) */}
-      <mesh position={[-9.2, 4.6, 3.1]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
-        <planeGeometry args={[18, 9.2]} />
+      <mesh position={[-10.2, 4.9, 4.0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[20.5, 9.8]} />
         <meshStandardMaterial color="#26211e" roughness={0.88} side={THREE.FrontSide} />
       </mesh>
       {/* Right wall (faces -X into room) */}
-      <mesh position={[9.2, 4.6, 3.1]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
-        <planeGeometry args={[18, 9.2]} />
+      <mesh position={[10.2, 4.9, 4.0]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[20.5, 9.8]} />
         <meshStandardMaterial color="#26211e" roughness={0.88} side={THREE.FrontSide} />
       </mesh>
       {/* Ceiling (faces -Y into room) */}
-      <mesh position={[0, 9.1, 3.1]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[20, 18.5]} />
+      <mesh position={[0, 9.7, 4.0]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[22, 20.5]} />
         <meshStandardMaterial color="#221d1b" roughness={0.92} side={THREE.FrontSide} />
       </mesh>
 
@@ -439,11 +476,39 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
           </mesh>
         ))}
 
-        {/* Glowing Winter Moon & Subtle Stars Beyond the Window */}
-        <mesh position={[0.68, 1.38, -0.02]}>
+        {/* Glowing Winter Moon (Tap to summon Santa's Flying Sleigh!) */}
+        <mesh
+          position={[0.68, 1.38, -0.02]}
+          onClick={(e) => {
+            e.stopPropagation();
+            sleighTriggerRef.current += 18 - ((performance.now() * 0.001 + sleighTriggerRef.current) % 18);
+            soundEngine.playCrystalChime();
+          }}
+        >
           <circleGeometry args={[0.22, 24]} />
           <meshBasicMaterial color="#e6f0ff" toneMapped={false} />
         </mesh>
+
+        {/* 🎅 Flying Santa Sleigh + Rudolph's Glowing Red Nose Gliding Outside the Window! */}
+        <group ref={sleighRef} position={[0, 1.05, -0.015]} visible={false}>
+          <mesh position={[-0.14, 0, 0]}>
+            <boxGeometry args={[0.14, 0.055, 0.04]} />
+            <meshBasicMaterial color="#b81d2c" />
+          </mesh>
+          <mesh position={[-0.14, 0.045, 0]}>
+            <sphereGeometry args={[0.032, 8, 8]} />
+            <meshBasicMaterial color="#e6303e" />
+          </mesh>
+          {/* Reindeer Silhouette + Glowing Red Rudolph Nose */}
+          <mesh position={[0.08, 0.01, 0]}>
+            <boxGeometry args={[0.11, 0.04, 0.03]} />
+            <meshBasicMaterial color="#4a311e" />
+          </mesh>
+          <mesh position={[0.16, 0.025, 0.01]}>
+            <sphereGeometry args={[0.018, 8, 8]} />
+            <meshBasicMaterial color="#ff3b47" toneMapped={false} />
+          </mesh>
+        </group>
 
         {/* Warm Draping Fairy Lights Along the Top of the Window Frame */}
         {Array.from({ length: 11 }, (_, idx) => {
@@ -984,6 +1049,54 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
           <pointLight position={[0, 0.34, 0]} color="#ffb85c" intensity={2.4} distance={4.5} decay={1.8} />
         </group>
       ))}
+
+      {/* 🐱 COZY SLEEPING GINGER CAT CURLED UP BY THE FIREPLACE (Tap for playful stretch + Meow!) */}
+      <group
+        position={[-2.25, 0, -2.35]}
+        rotation={[0, 0.65, 0]}
+        onClick={(e) => {
+          e.stopPropagation();
+          catHopRef.current = 1.0;
+          soundEngine.playCatMeow();
+        }}
+      >
+        {/* Small Knit Cat Mat */}
+        <mesh position={[0, 0.012, 0]}>
+          <cylinderGeometry args={[0.42, 0.44, 0.024, 28]} />
+          <meshStandardMaterial color="#8f2430" roughness={0.94} />
+        </mesh>
+        <group ref={catBodyRef} position={[0, 0.02, 0]}>
+          {/* Curled Ginger Tabby Body */}
+          <mesh position={[0, 0.12, 0]} scale={[1.15, 0.72, 0.92]} castShadow>
+            <sphereGeometry args={[0.22, 20, 16]} />
+            <meshStandardMaterial color="#d47a38" roughness={0.9} />
+          </mesh>
+          {/* Head */}
+          <mesh position={[0.18, 0.16, 0.09]} castShadow>
+            <sphereGeometry args={[0.115, 18, 16]} />
+            <meshStandardMaterial color="#de8442" roughness={0.9} />
+          </mesh>
+          {/* Two Cute Pointed Ears */}
+          <mesh position={[0.16, 0.27, 0.03]} rotation={[0.1, 0, 0.2]}>
+            <coneGeometry args={[0.036, 0.075, 4]} />
+            <meshStandardMaterial color="#c96b2c" roughness={0.9} />
+          </mesh>
+          <mesh position={[0.22, 0.27, 0.14]} rotation={[-0.1, 0, -0.2]}>
+            <coneGeometry args={[0.036, 0.075, 4]} />
+            <meshStandardMaterial color="#c96b2c" roughness={0.9} />
+          </mesh>
+          {/* Cute Pink Nose */}
+          <mesh position={[0.29, 0.15, 0.11]}>
+            <sphereGeometry args={[0.016, 8, 8]} />
+            <meshStandardMaterial color="#f29aa8" roughness={0.5} />
+          </mesh>
+          {/* Gently Flicking Tail */}
+          <mesh ref={catTailRef} position={[-0.22, 0.08, 0.12]} rotation={[0, 0.5, Math.PI / 2]}>
+            <capsuleGeometry args={[0.028, 0.22, 6, 12]} />
+            <meshStandardMaterial color="#c96b2c" roughness={0.9} />
+          </mesh>
+        </group>
+      </group>
     </group>
   );
 };

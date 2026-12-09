@@ -1,6 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { CameraControls, Environment, Lightformer } from '@react-three/drei';
 import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
 import { PhotoOrnamentData } from '../../data/ornamentConfig';
@@ -56,22 +56,31 @@ export const Experience: React.FC<ExperienceProps> = ({
 
   const getHomePose = useCallback(() => {
     if (isPortrait) {
+      // Wide portrait framing so 100% of the tree (gifts + train -> Moravian star) fits cleanly on every phone!
       return {
-        pos: [1.35, 3.05, 10.3] as [number, number, number],
-        target: [0.45, 2.55, 2.1] as [number, number, number],
+        pos: [0.95, 3.15, 11.45] as [number, number, number],
+        target: [0.55, 2.88, 2.25] as [number, number, number],
       };
     }
     return {
-      pos: [1.85, 3.0, 9.6] as [number, number, number],
-      target: [0.1, 2.65, 1.85] as [number, number, number],
+      pos: [1.85, 3.05, 9.85] as [number, number, number],
+      target: [0.25, 2.75, 2.0] as [number, number, number],
     };
   }, [isPortrait]);
+
+  // Adapt FOV slightly wider on narrow portrait smartphones so the entire tree is never cropped
+  useEffect(() => {
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.fov = isPortrait ? 55 : 46;
+      camera.updateProjectionMatrix();
+    }
+  }, [camera, isPortrait]);
 
   useEffect(() => {
     if (!controlsRef.current) return;
     const { pos, target } = getHomePose();
     controlsRef.current.setBoundary(
-      new THREE.Box3(new THREE.Vector3(-6.2, 0.2, -2.5), new THREE.Vector3(6.2, 7.6, 8.8))
+      new THREE.Box3(new THREE.Vector3(-9.4, 0.5, -5.6), new THREE.Vector3(9.4, 8.8, 12.6))
     );
     controlsRef.current.setLookAt(pos[0], pos[1], pos[2], target[0], target[1], target[2], false);
   }, [getHomePose]);
@@ -176,26 +185,6 @@ export const Experience: React.FC<ExperienceProps> = ({
     return () => ctrl.removeEventListener('control', onControl);
   }, [selectedOrnament, camera, onSelectOrnament]);
 
-  // Keep camera smoothly inside the cozy room walls while allowing full 360° orbit around the centered tree!
-  useFrame(() => {
-    const padX = 8.4;
-    const minZ = -4.95;
-    const maxZ = 11.1;
-    let clamped = false;
-    if (camera.position.x < -padX) { camera.position.x = -padX; clamped = true; }
-    if (camera.position.x > padX) { camera.position.x = padX; clamped = true; }
-    if (camera.position.z < minZ) { camera.position.z = minZ; clamped = true; }
-    if (camera.position.z > maxZ) { camera.position.z = maxZ; clamped = true; }
-    if (camera.position.y < 0.55) { camera.position.y = 0.55; clamped = true; }
-    if (camera.position.y > 8.1) { camera.position.y = 8.1; clamped = true; }
-    if (clamped && controlsRef.current) {
-      const t = new THREE.Vector3();
-      controlsRef.current.getTarget(t);
-      controlsRef.current.setPosition(camera.position.x, camera.position.y, camera.position.z, false);
-      controlsRef.current.setTarget(t.x, t.y, t.z, false);
-    }
-  });
-
   const handleGiftFocus = (gift: GiftHotspot, worldPos: THREE.Vector3) => {
     if (controlsRef.current) {
       const dir = new THREE.Vector3(worldPos.x - 0.55, 0, worldPos.z - 2.25).normalize();
@@ -248,17 +237,22 @@ export const Experience: React.FC<ExperienceProps> = ({
       <pointLight position={[0.55, 1.9, 2.25]} color="#ffad42" intensity={2.2} distance={6.5} decay={1.7} />
       <pointLight position={[0.55, 3.8, 2.25]} color="#ffca6e" intensity={1.7} distance={5.8} decay={1.7} />
 
+      {/* Silky-smooth responsive touch controls with native boundaryEnclosesCamera (zero wall sticking!) */}
       <CameraControls
         ref={controlsRef}
         makeDefault
-        minDistance={0.45}
-        maxDistance={7.6}
-        minPolarAngle={0.25}
+        boundaryEnclosesCamera
+        minDistance={0.5}
+        maxDistance={12.0}
+        minPolarAngle={0.22}
         maxPolarAngle={Math.PI / 2 - 0.04}
-        smoothTime={0.65}
-        draggingSmoothTime={0.14}
-        dollyToCursor
-        truckSpeed={0.8}
+        smoothTime={0.28}
+        draggingSmoothTime={0.045}
+        azimuthRotateSpeed={isMobile ? 1.15 : 0.85}
+        polarRotateSpeed={isMobile ? 0.85 : 0.72}
+        dollySpeed={isMobile ? 1.25 : 1.0}
+        dollyToCursor={!isMobile}
+        truckSpeed={isMobile ? 0.55 : 0.8}
       />
 
       <group

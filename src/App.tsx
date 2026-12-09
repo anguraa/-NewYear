@@ -9,9 +9,12 @@ import {
   declineWonPrizeAtomic,
   executeGiftDrawAtomic,
   getDefaultState,
+  getDetailedDeviceModel,
   getDeviceFingerprint,
   getEffectiveDeviceLock,
   getOrCreateDeviceId,
+  getSavedVisitorName,
+  getShortUA,
   loadBrokenOrnaments,
   loadLocalCache,
   mergeCloudSnapshot,
@@ -20,6 +23,7 @@ import {
   saveAdminConfigToCloud,
   saveBrokenOrnaments,
   saveLocalCache,
+  saveVisitorNameLocal,
 } from './lib/storageRepo';
 import {
   clearCloudDevicesAndClaims,
@@ -373,6 +377,35 @@ export const App: React.FC = () => {
     setAppState(nextState);
   };
 
+  const handleSaveVisitorName = (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    saveVisitorNameLocal(clean);
+    const now = new Date().toISOString();
+    setAppState((prev) => {
+      const existing = prev.devices[deviceId];
+      const updatedDev = existing
+        ? { ...existing, visitorName: clean, deviceModel: getDetailedDeviceModel(), lastSeen: now }
+        : {
+            deviceId,
+            fingerprint,
+            visitorName: clean,
+            deviceModel: getDetailedDeviceModel(),
+            firstSeen: now,
+            lastSeen: now,
+            scanCount: 1,
+            hasOpenedGift: false,
+            allowedOpens: prev.defaultAllowedOpens ?? 1,
+            opensUsed: 0,
+            userAgentShort: getShortUA(),
+          };
+      const next = { ...prev, devices: { ...prev.devices, [deviceId]: updatedDev } };
+      saveLocalCache(next);
+      void pushDeviceRecord(updatedDev);
+      return next;
+    });
+  };
+
   if (route === '/qr') {
     return <PrintableQRPage onBackToTree={() => navigate('/')} />;
   }
@@ -437,6 +470,8 @@ export const App: React.FC = () => {
         selectedOrnament={selectedOrnament}
         adminTestMode={adminTestMode}
         hasOpenedGift={effectiveLocked}
+        initialVisitorName={getSavedVisitorName()}
+        onSaveVisitorName={handleSaveVisitorName}
         onBackFromOrnament={() => setSelectedOrnament(null)}
         onResetView={() => setResetSignal((s) => s + 1)}
         onFindNext={() => setFindNextSignal((s) => s + 1)}

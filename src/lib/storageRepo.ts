@@ -24,6 +24,7 @@ import {
 
 const STATE_KEY = 'qr_holiday_state_v2';
 const DEVICE_KEY = 'qr_holiday_device_id_v2';
+const VISITOR_NAME_KEY = 'qr_holiday_visitor_name_v1';
 const LAST_BLUFF_KEY = 'qr_holiday_last_bluff_id_v2';
 const BROKEN_KEY = 'qr_holiday_broken_ornaments_v1';
 const IDB_NAME = 'qr_holiday_lock_db_v1';
@@ -162,6 +163,52 @@ export function getShortUA(): string {
   if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
   if (/Android/i.test(ua)) return 'Android';
   return 'Desktop';
+}
+
+/**
+ * Extracts a detailed human-readable device description (e.g. "Samsung SM-S918B • Android 14 • 384×854"
+ * or "iPhone • iOS 18.1 • 393×852") so Admin can easily identify phones even if visitor skips entering a name.
+ */
+export function getDetailedDeviceModel(): string {
+  const ua = navigator.userAgent || '';
+  const scr = `${window.screen?.width || 0}×${window.screen?.height || 0}`;
+
+  if (/iPhone/i.test(ua)) {
+    const m = ua.match(/OS (\d+[_.\d]*)/i);
+    const ver = m ? m[1].replace(/_/g, '.') : '';
+    return `iPhone${ver ? ` (iOS ${ver})` : ''} • ${scr}`;
+  }
+  if (/iPad/i.test(ua)) {
+    return `iPad • ${scr}`;
+  }
+  if (/Android/i.test(ua)) {
+    const verMatch = ua.match(/Android\s+([\d.]+)/i);
+    const modelMatch = ua.match(/Android\s+[\d.]+;\s*([^;)]+?)(?:\s+Build\/|\))/i);
+    const model = modelMatch ? modelMatch[1].trim() : 'Android Phone';
+    const ver = verMatch ? `Android ${verMatch[1]}` : 'Android';
+    return `${model} • ${ver} • ${scr}`;
+  }
+  if (/Windows/i.test(ua)) return `Windows PC • ${scr}`;
+  if (/Mac OS X/i.test(ua)) return `Mac • ${scr}`;
+  return `${getShortUA()} • ${scr}`;
+}
+
+export function getSavedVisitorName(): string {
+  try {
+    return (localStorage.getItem(VISITOR_NAME_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function saveVisitorNameLocal(name: string) {
+  try {
+    const clean = name.trim();
+    if (clean) localStorage.setItem(VISITOR_NAME_KEY, clean);
+    else localStorage.removeItem(VISITOR_NAME_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 export function getOrCreateDeviceId(): string {
@@ -407,10 +454,15 @@ export async function recordDeviceVisitAtomic(
   const fpExisting = state.fingerprints[fingerprint];
   const defaultAllowed = Math.max(1, state.defaultAllowedOpens ?? 1);
 
+  const savedName = getSavedVisitorName();
+  const detailedModel = getDetailedDeviceModel();
+
   const updatedDevice: DeviceRecord = existing
     ? {
         ...existing,
         fingerprint,
+        visitorName: savedName || existing.visitorName,
+        deviceModel: detailedModel,
         lastSeen: now,
         scanCount: (existing.scanCount || 0) + 1,
         allowedOpens: existing.allowedOpens ?? defaultAllowed,
@@ -420,6 +472,8 @@ export async function recordDeviceVisitAtomic(
     : {
         deviceId,
         fingerprint,
+        visitorName: savedName || undefined,
+        deviceModel: detailedModel,
         firstSeen: now,
         lastSeen: now,
         scanCount: 1,
@@ -616,6 +670,8 @@ export function claimWonPrizeAtomic(
     prizeId,
     prizeName: prize?.name || prevDev?.outcome?.prizeName || 'საჩუქარი',
     deviceId,
+    visitorName: getSavedVisitorName() || prevDev?.visitorName,
+    deviceModel: prevDev?.deviceModel || getDetailedDeviceModel(),
     fingerprint,
     userAgentShort: prevDev?.userAgentShort || getShortUA(),
     timestamp: now,

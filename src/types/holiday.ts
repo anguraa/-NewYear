@@ -48,6 +48,8 @@ export interface DrawOutcome {
 export interface DeviceRecord {
   deviceId: string;
   fingerprint?: string;
+  visitorName?: string;
+  deviceModel?: string;
   firstSeen: string;
   lastSeen: string;
   scanCount: number;
@@ -64,6 +66,8 @@ export interface ClaimRecord {
   prizeId: string;
   prizeName: string;
   deviceId: string;
+  visitorName?: string;
+  deviceModel?: string;
   fingerprint?: string;
   userAgentShort: string;
   timestamp: string;

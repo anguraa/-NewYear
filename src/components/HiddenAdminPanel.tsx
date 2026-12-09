@@ -160,6 +160,8 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
         if (!q) return true;
         return (
           d.deviceId.toLowerCase().includes(q) ||
+          (d.visitorName || '').toLowerCase().includes(q) ||
+          (d.deviceModel || '').toLowerCase().includes(q) ||
           d.userAgentShort.toLowerCase().includes(q) ||
           (d.outcome?.prizeName || '').toLowerCase().includes(q)
         );
@@ -525,9 +527,14 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                             className="flex items-center justify-between rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs"
                           >
                             <div>
-                              <p className="font-bold text-emerald-300">🎁 {cl.prizeName}</p>
+                              <p className="font-bold text-emerald-300">
+                                🎁 {cl.prizeName}
+                                {cl.visitorName && (
+                                  <span className="ml-1.5 text-[#ffe39c]">— 👤 {cl.visitorName}</span>
+                                )}
+                              </p>
                               <p className="text-[11px] text-white/55">
-                                {cl.userAgentShort} • {cl.deviceId.slice(0, 8)} • {formatTime(cl.timestamp)}
+                                {cl.deviceModel || cl.userAgentShort} • {formatTime(cl.timestamp)}
                               </p>
                             </div>
                             <button
@@ -972,13 +979,16 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <div>
                               <span className="font-bold text-white">
-                                {dev.userAgentShort} • {dev.deviceId.slice(0, 8)}
+                                {dev.visitorName ? `👤 ${dev.visitorName}` : `${dev.userAgentShort} • ${dev.deviceId.slice(0, 8)}`}
                                 {isMe && (
                                   <span className="ml-1.5 rounded bg-[#f0d18c]/20 px-1.5 py-0.5 text-[10px] text-[#ffe39c]">
                                     ჩემი
                                   </span>
                                 )}
                               </span>
+                              <p className="text-[11px] text-sky-300/80 mt-0.5">
+                                📱 {dev.deviceModel || `${dev.userAgentShort} (${dev.deviceId.slice(0, 8)})`}
+                              </p>
                               <p className="text-[11px] text-white/55 mt-0.5">
                                 სკანი: {dev.scanCount} • გახსნა: {used}/{allowed} •{' '}
                                 {formatTime(dev.lastSeen)}
