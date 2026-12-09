@@ -20,8 +20,8 @@ export async function removeImageBackgroundToPng(file: File): Promise<string> {
     el.src = dataUrl;
   });
 
-  // Scale down large phone photos first for instant processing & compact storage
-  const maxDim = 512;
+  // Scale down large phone photos first for instant processing & compact Firebase/localStorage sync
+  const maxDim = 320;
   const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
   const w = Math.max(1, Math.round(img.width * scale));
   const h = Math.max(1, Math.round(img.height * scale));
@@ -155,9 +155,11 @@ export async function removeImageBackgroundToPng(file: File): Promise<string> {
     const octx = out.getContext('2d');
     if (octx) {
       octx.drawImage(canvas, cx, cy, cw, ch, 0, 0, cw, ch);
-      return out.toDataURL('image/png');
+      const webp = out.toDataURL('image/webp', 0.82);
+      return webp.startsWith('data:image/webp') ? webp : out.toDataURL('image/png');
     }
   }
 
-  return canvas.toDataURL('image/png');
+  const webp = canvas.toDataURL('image/webp', 0.82);
+  return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png');
 }

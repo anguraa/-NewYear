@@ -1,89 +1,188 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Lock,
-  QrCode,
   Gift,
   Users,
   Percent,
   RotateCcw,
   Plus,
   Minus,
-  Award,
   Printer,
   Unlock,
   Trash2,
   Upload,
   Sparkles,
-  AlertTriangle,
   Cloud,
-  Laugh,
+  Save,
+  CheckCircle2,
+  RefreshCw,
+  PauseCircle,
+  PlayCircle,
+  BarChart3,
+  Trophy,
+  Eye,
+  EyeOff,
+  Search,
+  AlertTriangle,
 } from 'lucide-react';
 import { HolidayAppState } from '../types/holiday';
 import { removeImageBackgroundToPng } from '../lib/removeBgClient';
-import { getCloudDbUrl, pushCloudState, setCloudDbUrl } from '../lib/cloudSync';
+import { getCloudDbUrl, setCloudDbUrl } from '../lib/cloudSync';
+import { getPrizeClaimedCount, getPrizeRemainingStock } from '../lib/storageRepo';
 
 interface HiddenAdminPanelProps {
   isOpen: boolean;
   state: HolidayAppState;
   currentDeviceId: string;
+  cloudConnected: boolean;
   adminTestMode: boolean;
   onToggleAdminTestMode: () => void;
   onPreviewOutcome: (type: 'win' | 'prank' | 'loss3') => void;
   onRestoreOrnaments: () => void;
   onClose: () => void;
-  onUpdateState: (next: HolidayAppState) => void;
-  onResetAll: () => void;
-  onUnlockCurrentDevice: () => void;
-  onGrantExtraAttempts: (deviceId: string, extra: number) => void;
+  onSaveConfig: (next: HolidayAppState) => Promise<boolean>;
+  onRefreshCloud: () => Promise<void>;
+  onResetAll: () => Promise<void>;
+  onUnlockDevice: (deviceId: string, fingerprint?: string) => Promise<void>;
+  onGrantExtraAttempts: (deviceId: string, extra: number, fingerprint?: string) => Promise<void>;
+  onDeleteClaim: (claimId: string) => Promise<void>;
+  onClearAllDevices: () => Promise<void>;
   onOpenPoster: () => void;
 }
 
 const OWNER_PASSWORD = 'Damaviwkda';
+type AdminTab = 'stats' | 'prizes' | 'odds' | 'devices';
 
 export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
   isOpen,
   state,
   currentDeviceId,
+  cloudConnected,
   adminTestMode,
   onToggleAdminTestMode,
   onPreviewOutcome,
   onRestoreOrnaments,
   onClose,
-  onUpdateState,
+  onSaveConfig,
+  onRefreshCloud,
   onResetAll,
-  onUnlockCurrentDevice,
+  onUnlockDevice,
   onGrantExtraAttempts,
+  onDeleteClaim,
+  onClearAllDevices,
   onOpenPoster,
 }) => {
   const [pinInput, setPinInput] = useState('');
   const [unlocked, setUnlocked] = useState(false);
   const [pinError, setPinError] = useState('');
+  const [activeTab, setActiveTab] = useState<AdminTab>('stats');
+
+  // Local editable draft so Admin can tweak multiple things and click explicit SAVE!
+  const [draft, setDraft] = useState<HolidayAppState>(state);
+  const [isDirty, setIsDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<'idle' | 'saved' | 'error'>('idle');
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Add new prize form
   const [newPrizeName, setNewPrizeName] = useState('');
   const [newPrizeDesc, setNewPrizeDesc] = useState('');
   const [newPrizeStock, setNewPrizeStock] = useState(2);
   const [newPrizeWeight, setNewPrizeWeight] = useState(15);
-  const [newPrizeImage, setNewPrizeImage] = useState<string>('');
+  const [newPrizeImage, setNewPrizeImage] = useState('');
   const [processingBg, setProcessingBg] = useState(false);
-  const [confirmResetAll, setConfirmResetAll] = useState(false);
 
-  // Bluff / Joke Gift Creator State
+  // Add new bluff form
   const [bluffHeadline, setBluffHeadline] = useState('');
   const [bluffMessage, setBluffMessage] = useState('');
   const [bluffBtnText, setBluffBtnText] = useState('');
   const [bluffRevealText, setBluffRevealText] = useState('');
-  const [bluffImage, setBluffImage] = useState('');
 
-  // Shared Online Cloud DB Sync (Firebase Realtime DB URL)
+  // Device filter & confirmations
+  const [deviceQuery, setDeviceQuery] = useState('');
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [cloudUrlInput, setCloudUrlInput] = useState(() => getCloudDbUrl());
-  const [cloudStatus, setCloudStatus] = useState<'idle' | 'saved' | 'error'>('idle');
+
+  // Sync draft with live state when panel opens or when not dirty
+  useEffect(() => {
+    if (!isDirty) {
+      setDraft(state);
+    } else {
+      // Keep live devices/claims/scans fresh even while editing config draft!
+      setDraft((prev) => ({
+        ...prev,
+        devices: state.devices,
+        claims: state.claims,
+        fingerprints: state.fingerprints,
+        totalQrScans: state.totalQrScans,
+      }));
+    }
+  }, [state, isDirty]);
+
+  const updateDraft = (updater: (prev: HolidayAppState) => HolidayAppState) => {
+    setDraft((prev) => updater(prev));
+    setIsDirty(true);
+    setSaveFeedback('idle');
+  };
+
+  const handleExplicitSave = async () => {
+    setSaving(true);
+    setSaveFeedback('idle');
+    try {
+      const ok = await onSaveConfig(draft);
+      if (ok) {
+        setIsDirty(false);
+        setSaveFeedback('saved');
+        window.setTimeout(() => setSaveFeedback('idle'), 3500);
+      } else {
+        setSaveFeedback('error');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await onRefreshCloud();
+      setIsDirty(false);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const deviceList = useMemo(() => {
+    const q = deviceQuery.trim().toLowerCase();
+    return Object.values(state.devices || {})
+      .filter((d) => {
+        if (!q) return true;
+        return (
+          d.deviceId.toLowerCase().includes(q) ||
+          d.userAgentShort.toLowerCase().includes(q) ||
+          (d.outcome?.prizeName || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime());
+  }, [state.devices, deviceQuery]);
+
+  const claimsList = useMemo(
+    () =>
+      Object.values(state.claims || {}).sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+      ),
+    [state.claims]
+  );
+
+  const totalStockAll = draft.prizes.reduce((s, p) => s + p.totalStock, 0);
+  const totalRemainingAll = draft.prizes.reduce(
+    (s, p) => s + getPrizeRemainingStock(p, state.claims),
+    0
+  );
+  const totalClaimedAll = Math.max(0, totalStockAll - totalRemainingAll);
 
   if (!isOpen) return null;
-
-  const deviceList = Object.values(state.devices).sort(
-    (a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime()
-  );
 
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,64 +194,13 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
     }
   };
 
-  const resetQrScans = () => {
-    const resetDevices = Object.fromEntries(
-      Object.entries(state.devices).map(([id, dev]) => [
-        id,
-        { ...dev, scanCount: 0 },
-      ])
-    );
-    onUpdateState({
-      ...state,
-      totalQrScans: 0,
-      devices: resetDevices,
-    });
-  };
-
-  const deletePrize = (id: string) => {
-    onUpdateState({
-      ...state,
-      prizes: state.prizes.filter((p) => p.id !== id),
-    });
-  };
-
-  const adjustPrizeStock = (id: string, delta: number) => {
-    onUpdateState({
-      ...state,
-      prizes: state.prizes.map((p) =>
-        p.id === id
-          ? { ...p, totalStock: Math.max(p.wonCount, p.totalStock + delta) }
-          : p
-      ),
-    });
-  };
-
-  const manualGrantPrize = (id: string) => {
-    const prize = state.prizes.find((p) => p.id === id);
-    if (!prize || prize.totalStock - prize.wonCount <= 0) return;
-    onUpdateState({
-      ...state,
-      prizes: state.prizes.map((p) =>
-        p.id === id ? { ...p, wonCount: p.wonCount + 1 } : p
-      ),
-    });
-  };
-
-  const updatePrizeWeight = (id: string, nextWeight: number) => {
-    const safe = Math.max(1, Math.min(100, Math.round(nextWeight || 1)));
-    onUpdateState({
-      ...state,
-      prizes: state.prizes.map((p) => (p.id === id ? { ...p, weight: safe } : p)),
-    });
-  };
-
   const handleNewPrizePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setProcessingBg(true);
     try {
-      const cleanPng = await removeImageBackgroundToPng(file);
-      setNewPrizeImage(cleanPng);
+      const cleanImg = await removeImageBackgroundToPng(file);
+      setNewPrizeImage(cleanImg);
     } finally {
       setProcessingBg(false);
       e.target.value = '';
@@ -167,13 +215,11 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
     if (!file) return;
     setProcessingBg(true);
     try {
-      const cleanPng = await removeImageBackgroundToPng(file);
-      onUpdateState({
-        ...state,
-        prizes: state.prizes.map((p) =>
-          p.id === prizeId ? { ...p, images: [cleanPng] } : p
-        ),
-      });
+      const cleanImg = await removeImageBackgroundToPng(file);
+      updateDraft((prev) => ({
+        ...prev,
+        prizes: prev.prizes.map((p) => (p.id === prizeId ? { ...p, images: [cleanImg] } : p)),
+      }));
     } finally {
       setProcessingBg(false);
       e.target.value = '';
@@ -183,10 +229,10 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
   const handleAddPrize = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPrizeName.trim()) return;
-    onUpdateState({
-      ...state,
+    updateDraft((prev) => ({
+      ...prev,
       prizes: [
-        ...state.prizes,
+        ...prev.prizes,
         {
           id: `prize-${Date.now()}`,
           name: newPrizeName.trim(),
@@ -195,9 +241,10 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
           totalStock: Math.max(1, Math.round(newPrizeStock || 1)),
           wonCount: 0,
           weight: Math.max(1, Math.min(100, Math.round(newPrizeWeight || 15))),
+          active: true,
         },
       ],
-    });
+    }));
     setNewPrizeName('');
     setNewPrizeDesc('');
     setNewPrizeStock(2);
@@ -205,746 +252,855 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
     setNewPrizeImage('');
   };
 
-  const handleBluffPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setProcessingBg(true);
-    try {
-      const cleanPng = await removeImageBackgroundToPng(file);
-      setBluffImage(cleanPng);
-    } finally {
-      setProcessingBg(false);
-      e.target.value = '';
-    }
-  };
-
   const handleAddBluff = (e: React.FormEvent) => {
     e.preventDefault();
     if (!bluffMessage.trim()) return;
-    onUpdateState({
-      ...state,
+    updateDraft((prev) => ({
+      ...prev,
       bluffOutcomes: [
-        ...(state.bluffOutcomes || []),
+        ...(prev.bluffOutcomes || []),
         {
           id: `bluff-${Date.now()}`,
           headline: bluffHeadline.trim() || 'სიურპრიზი... 😅',
           message: bluffMessage.trim(),
           revealButtonText: bluffBtnText.trim() || undefined,
           revealText: bluffRevealText.trim() || undefined,
-          image: bluffImage || undefined,
         },
       ],
-    });
+    }));
     setBluffHeadline('');
     setBluffMessage('');
     setBluffBtnText('');
     setBluffRevealText('');
-    setBluffImage('');
   };
 
-  const deleteBluff = (id: string) => {
-    onUpdateState({
-      ...state,
-      bluffOutcomes: (state.bluffOutcomes || []).filter((b) => b.id !== id),
-    });
-  };
-
-  const handleSaveCloudUrl = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setCloudDbUrl(cloudUrlInput);
-    if (!cloudUrlInput.trim()) {
-      setCloudStatus('idle');
-      return;
+  const formatTime = (iso?: string) => {
+    if (!iso) return '-';
+    try {
+      const d = new Date(iso);
+      return d.toLocaleString('ka-GE', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return iso;
     }
-    const ok = await pushCloudState(state);
-    setCloudStatus(ok ? 'saved' : 'error');
   };
-
-  const totalWeight = state.prizes.reduce((s, p) => s + Math.max(1, p.weight ?? 15), 0);
-
-  const totalRemaining = state.prizes.reduce(
-    (s, p) => s + Math.max(0, p.totalStock - p.wonCount),
-    0
-  );
-  const totalWon = state.prizes.reduce((s, p) => s + p.wonCount, 0);
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6"
-      >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.94, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95 }}
-          onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-4xl max-h-[90dvh] rounded-[1.4rem] sm:rounded-[2rem] bg-[#12101B] border border-amber-300/30 text-white shadow-2xl overflow-hidden flex flex-col"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 bg-white/5 border-b border-white/10">
-            <div className="flex items-center gap-2 min-w-0">
-              <Lock className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
-              <h2 className="font-serif-ka text-sm sm:text-lg font-bold text-amber-200 truncate">
-                ადმინ პანელი
-              </h2>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4">
+      <div className="relative flex h-[92dvh] sm:h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#f0d18c]/35 bg-[#101815] text-[#f7f2e8] shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-white/10 bg-[#0b120f] px-4 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f0d18c]/15 text-[#f0d18c]">
+              <Lock className="h-4 w-4" />
             </div>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-full hover:bg-white/10 text-white/80 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div>
+              <h2 className="text-sm font-bold text-[#fff8e8]">ადმინ მართვის პანელი</h2>
+              <div className="flex items-center gap-1.5 text-[11px]">
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${
+                    cloudConnected ? 'bg-emerald-400' : 'bg-amber-400'
+                  }`}
+                />
+                <span className="text-white/65">
+                  {cloudConnected ? 'Firebase ონლაინ სინქრონიზაცია' : 'ოფლაინ რეჟიმი'}
+                </span>
+              </div>
+            </div>
           </div>
 
-          {!unlocked ? (
-            <form
-              onSubmit={handlePinSubmit}
-              className="p-8 max-w-sm mx-auto text-center space-y-4 my-8"
+          <div className="flex items-center gap-2">
+            {unlocked && (
+              <button
+                onClick={handleManualRefresh}
+                disabled={refreshing}
+                title="განახლება სერვერიდან"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/80 hover:bg-white/10"
+              >
+                <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              aria-label="დახურვა"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/80 hover:bg-red-500/20"
             >
-              <div className="w-14 h-14 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 flex items-center justify-center mx-auto">
-                <Lock className="w-6 h-6" />
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Password Gate */}
+        {!unlocked ? (
+          <div className="flex flex-1 flex-col items-center justify-center p-6">
+            <form onSubmit={handlePinSubmit} className="w-full max-w-xs space-y-4 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f0d18c]/15 text-[#f0d18c]">
+                <Lock className="h-6 w-6" />
               </div>
-              <h3 className="font-serif-ka text-xl font-bold">შეიყვანე ადმინის პაროლი</h3>
-              <p className="text-xs text-white/60">
-                წვდომა მხოლოდ მფლობელისთვის
-              </p>
+              <h3 className="text-lg font-bold">შეიყვანე ადმინის პაროლი</h3>
               <input
                 type="password"
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="პაროლი"
+                placeholder="პაროლი..."
                 autoFocus
-                className="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/15 text-center text-base tracking-wide focus:outline-none focus:border-amber-400"
+                className="w-full rounded-xl border border-[#f0d18c]/35 bg-[#0a100e] px-4 py-3 text-center text-sm text-white outline-none focus:border-[#f0d18c]"
               />
-              {pinError && (
-                <div className="text-xs text-red-400 font-medium">{pinError}</div>
-              )}
+              {pinError && <p className="text-xs font-medium text-red-400">{pinError}</p>}
               <button
                 type="submit"
-                className="w-full py-3 rounded-full bg-amber-400 hover:bg-amber-300 text-[#191416] font-extrabold text-sm cursor-pointer"
+                className="w-full rounded-xl bg-gradient-to-r from-[#e6c57a] to-[#c99b44] py-3 text-sm font-bold text-[#141008]"
               >
                 შესვლა
               </button>
             </form>
-          ) : (
-            <div className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-6 space-y-5 sm:space-y-6 overscroll-contain">
-              {/* ADMIN TEST MODE & FULL ACCESS CONTROLS */}
-              <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 to-emerald-500/10 border border-amber-300/35 space-y-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-extrabold text-amber-200">
-                      🛠 ადმინის ტესტ-რეჟიმი (ყველაფერზე სრული წვდომა)
-                    </div>
-                    <div className="text-[11px] text-white/70 mt-0.5">
-                      ჩართვისას შეძლებ შეუზღუდავად გახსნა ნებისმიერი საჩუქარი ბლოკის გარეშე
-                    </div>
-                  </div>
+          </div>
+        ) : (
+          <>
+            {/* Mobile-Friendly 4-Tab Bar */}
+            <div className="grid grid-cols-4 gap-1 border-b border-white/10 bg-[#0d1512] p-2">
+              {[
+                { id: 'stats' as const, label: 'სტატისტიკა', icon: BarChart3 },
+                { id: 'prizes' as const, label: `პრიზები (${draft.prizes.length})`, icon: Gift },
+                { id: 'odds' as const, label: 'შანსი & ტექსტი', icon: Percent },
+                { id: 'devices' as const, label: `ხალხი (${deviceList.length})`, icon: Users },
+              ].map((t) => {
+                const Icon = t.icon;
+                const active = activeTab === t.id;
+                return (
                   <button
-                    onClick={onToggleAdminTestMode}
-                    className={`px-5 py-2 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
-                      adminTestMode
-                        ? 'bg-emerald-400 text-[#0B140E] shadow-lg'
-                        : 'bg-white/15 text-white hover:bg-white/25'
+                    key={t.id}
+                    onClick={() => setActiveTab(t.id)}
+                    className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 px-1 text-[11px] font-semibold transition ${
+                      active
+                        ? 'bg-[#f0d18c]/20 text-[#ffe39c] border border-[#f0d18c]/40'
+                        : 'text-white/60 hover:bg-white/5'
                     }`}
                   >
-                    {adminTestMode ? 'ჩართულია ✓' : 'გამორთულია'}
+                    <Icon className="h-4 w-4" />
+                    <span className="truncate max-w-full">{t.label}</span>
                   </button>
-                </div>
+                );
+              })}
+            </div>
 
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    onClick={() => onPreviewOutcome('win')}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 text-xs font-bold cursor-pointer"
-                  >
-                    🎁 ტესტი: მოგება + ისარი
-                  </button>
-                  <button
-                    onClick={() => onPreviewOutcome('prank')}
-                    className="px-3.5 py-2 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 text-xs font-bold cursor-pointer"
-                  >
-                    👀 ტესტი: შეწყვეტა (Prank)
-                  </button>
-                  <button
-                    onClick={() => onPreviewOutcome('loss3')}
-                    className="px-3.5 py-2 rounded-xl bg-purple-500/25 hover:bg-purple-500/40 text-purple-200 text-xs font-bold cursor-pointer"
-                  >
-                    🎄 ტესტი: წაგება + დაბზრიალება
-                  </button>
-                  <button
-                    onClick={onRestoreOrnaments}
-                    className="px-3.5 py-2 rounded-xl bg-white/12 hover:bg-white/22 text-white text-xs font-bold cursor-pointer"
-                  >
-                    ✨ ბურთების აღდგენა
-                  </button>
-                </div>
-              </div>
+            {/* Scrollable Tab Body */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-28">
+              {/* TAB 1: LIVE STATS & QUICK CONTROLS */}
+              {activeTab === 'stats' && (
+                <>
+                  {/* KPI Cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
+                      <p className="text-[11px] text-white/60">სულ სკანი</p>
+                      <p className="mt-1 text-2xl font-extrabold text-[#ffe39c]">
+                        {state.totalQrScans}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
+                      <p className="text-[11px] text-white/60">ტელეფონები</p>
+                      <p className="mt-1 text-2xl font-extrabold text-sky-300">
+                        {deviceList.length}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
+                      <p className="text-[11px] text-white/60">გაცემული პრიზი</p>
+                      <p className="mt-1 text-2xl font-extrabold text-emerald-300">
+                        {totalClaimedAll}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
+                      <p className="text-[11px] text-white/60">დარჩა მარაგში</p>
+                      <p className="mt-1 text-2xl font-extrabold text-amber-300">
+                        {totalRemainingAll} / {totalStockAll}
+                      </p>
+                    </div>
+                  </div>
 
-              {/* Top Stats */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col justify-between">
-                  <div className="flex items-center justify-between gap-1">
-                    <div className="flex items-center gap-1.5 text-xs text-white/60">
-                      <QrCode className="w-3.5 h-3.5 text-amber-400" />
-                      <span>სულ QR სკანირება</span>
+                  {/* Quick Remote Controls (Manage from Work!) */}
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#f0d18c]">
+                      სწრაფი მართვა ტელეფონიდან
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            giveawayPaused: !prev.giveawayPaused,
+                          }))
+                        }
+                        className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold border transition ${
+                          draft.giveawayPaused
+                            ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+                            : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                        }`}
+                      >
+                        {draft.giveawayPaused ? (
+                          <>
+                            <PlayCircle className="h-4 w-4" />
+                            <span>გათამაშება დაპაუზებულია (ჩართვა)</span>
+                          </>
+                        ) : (
+                          <>
+                            <PauseCircle className="h-4 w-4" />
+                            <span>გათამაშება აქტიურია (დაპაუზება)</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        onClick={onToggleAdminTestMode}
+                        className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold border transition ${
+                          adminTestMode
+                            ? 'border-purple-400/60 bg-purple-500/25 text-purple-200'
+                            : 'border-white/15 bg-white/5 text-white/80'
+                        }`}
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        <span>
+                          {adminTestMode ? 'ტესტ რეჟიმი ჩართულია' : 'ჩემი ტესტ რეჟიმი (ულიმიტო)'}
+                        </span>
+                      </button>
+
+                      <button
+                        onClick={onOpenPoster}
+                        className="flex items-center justify-center gap-2 rounded-xl border border-[#f0d18c]/35 bg-[#f0d18c]/10 px-3.5 py-2.5 text-xs font-bold text-[#ffe39c]"
+                      >
+                        <Printer className="h-4 w-4" />
+                        <span>დასაბეჭდი QR პოსტერი</span>
+                      </button>
+
+                      <button
+                        onClick={onRestoreOrnaments}
+                        className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white/80"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        <span>გატეხილი ბურთების აღდგენა</span>
+                      </button>
+                    </div>
+
+                    {/* Preview Buttons */}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        onClick={() => onPreviewOutcome('win')}
+                        className="rounded-lg bg-emerald-500/20 border border-emerald-400/35 px-3 py-1.5 text-[11px] font-semibold text-emerald-200"
+                      >
+                        🎉 მოგების ტესტი
+                      </button>
+                      <button
+                        onClick={() => onPreviewOutcome('prank')}
+                        className="rounded-lg bg-amber-500/20 border border-amber-400/35 px-3 py-1.5 text-[11px] font-semibold text-amber-200"
+                      >
+                        👀 პრანკის ტესტი
+                      </button>
+                      <button
+                        onClick={() => onPreviewOutcome('loss3')}
+                        className="rounded-lg bg-sky-500/20 border border-sky-400/35 px-3 py-1.5 text-[11px] font-semibold text-sky-200"
+                      >
+                        🎄 წაგების ტესტი
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live Winners / Claims Log */}
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-xs font-bold text-[#f0d18c]">
+                        <Trophy className="h-4 w-4" />
+                        <span>გაცემული საჩუქრების ჟურნალი ({claimsList.length})</span>
+                      </div>
+                    </div>
+                    {claimsList.length === 0 ? (
+                      <p className="text-xs text-white/50 py-2">ჯერ არავის აუღია საჩუქარი.</p>
+                    ) : (
+                      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        {claimsList.map((cl) => (
+                          <div
+                            key={cl.id}
+                            className="flex items-center justify-between rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs"
+                          >
+                            <div>
+                              <p className="font-bold text-emerald-300">🎁 {cl.prizeName}</p>
+                              <p className="text-[11px] text-white/55">
+                                {cl.userAgentShort} • {cl.deviceId.slice(0, 8)} • {formatTime(cl.timestamp)}
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => void onDeleteClaim(cl.id)}
+                              title="გაუქმება და მარაგში დაბრუნება"
+                              className="rounded-lg border border-red-400/30 bg-red-500/10 p-1.5 text-red-300 hover:bg-red-500/25"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* TAB 2: PRIZES MANAGER */}
+              {activeTab === 'prizes' && (
+                <>
+                  {/* Add New Prize Form */}
+                  <form
+                    onSubmit={handleAddPrize}
+                    className="rounded-2xl border border-[#f0d18c]/30 bg-[#f0d18c]/5 p-4 space-y-3"
+                  >
+                    <p className="text-xs font-bold text-[#ffe39c]">➕ ახალი პრიზის დამატება</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        value={newPrizeName}
+                        onChange={(e) => setNewPrizeName(e.target.value)}
+                        placeholder="პრიზის სახელი (მაგ: სნიკერსი)"
+                        className="rounded-xl border border-white/15 bg-[#0a100e] px-3 py-2 text-xs text-white outline-none focus:border-[#f0d18c]"
+                      />
+                      <input
+                        type="text"
+                        value={newPrizeDesc}
+                        onChange={(e) => setNewPrizeDesc(e.target.value)}
+                        placeholder="მოკლე აღწერა (არასავალდებულო)"
+                        className="rounded-xl border border-white/15 bg-[#0a100e] px-3 py-2 text-xs text-white outline-none focus:border-[#f0d18c]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[10px] text-white/60">რაოდენობა</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={999}
+                          value={newPrizeStock}
+                          onChange={(e) => setNewPrizeStock(Number(e.target.value))}
+                          className="mt-0.5 w-full rounded-xl border border-white/15 bg-[#0a100e] px-2.5 py-2 text-xs text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-white/60">წონა (შანსი 1-100)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={newPrizeWeight}
+                          onChange={(e) => setNewPrizeWeight(Number(e.target.value))}
+                          className="mt-0.5 w-full rounded-xl border border-white/15 bg-[#0a100e] px-2.5 py-2 text-xs text-white"
+                        />
+                      </div>
+                      <div className="flex flex-col justify-end">
+                        <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 py-2 text-xs font-medium text-white hover:bg-white/15">
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>{processingBg ? '...' : newPrizeImage ? 'ფოტო ✓' : 'ფოტო'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleNewPrizePhoto}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
                     </div>
                     <button
-                      onClick={resetQrScans}
-                      title="QR სკანირებების განულება"
-                      className="px-2 py-0.5 rounded-md bg-amber-400/15 hover:bg-amber-400/30 text-amber-300 text-[10px] font-bold cursor-pointer"
+                      type="submit"
+                      disabled={!newPrizeName.trim() || processingBg}
+                      className="w-full rounded-xl bg-[#f0d18c] py-2.5 text-xs font-bold text-[#141008] disabled:opacity-40"
                     >
-                      განულება
+                      დამატება სიაში (შემდეგ დააჭირე „შენახვას“)
                     </button>
-                  </div>
-                  <div className="text-2xl font-extrabold text-amber-300 mt-1">
-                    {state.totalQrScans}
-                  </div>
-                </div>
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                  <div className="flex items-center gap-1.5 text-xs text-white/60">
-                    <Users className="w-3.5 h-3.5 text-sky-400" />
-                    <span>უნიკალური ტელეფონი</span>
-                  </div>
-                  <div className="text-2xl font-extrabold text-white mt-1">
-                    {deviceList.length}
-                  </div>
-                </div>
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                  <div className="flex items-center gap-1.5 text-xs text-white/60">
-                    <Award className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>მოგებული პრიზი</span>
-                  </div>
-                  <div className="text-2xl font-extrabold text-emerald-300 mt-1">
-                    {totalWon}
-                  </div>
-                </div>
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                  <div className="flex items-center gap-1.5 text-xs text-white/60">
-                    <Gift className="w-3.5 h-3.5 text-rose-400" />
-                    <span>დარჩენილი პრიზი</span>
-                  </div>
-                  <div className="text-2xl font-extrabold text-rose-300 mt-1">
-                    {totalRemaining}
-                  </div>
-                </div>
-              </div>
+                  </form>
 
-              {/* Win Probability Control (Default 22%) */}
-              <div className="p-5 rounded-2xl bg-white/5 border border-amber-300/20 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm font-bold text-amber-200">
-                    <Percent className="w-4 h-4 text-amber-400" />
-                    <span>მოგების ალბათობა (საწყისი: 22%)</span>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-amber-400 text-[#191416] text-sm font-extrabold">
-                    {state.winProbability}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={state.winProbability}
-                  onChange={(e) =>
-                    onUpdateState({
-                      ...state,
-                      winProbability: Number(e.target.value),
-                    })
-                  }
-                  className="w-full accent-amber-400 cursor-pointer"
-                />
-                <div className="flex justify-between text-[11px] text-white/50">
-                  <span>0% (არასდროს)</span>
-                  <span>22% (რეკომენდებული ~18 ცდაზე)</span>
-                  <span>100% (ყოველთვის)</span>
-                </div>
-              </div>
-
-              {/* Physical Prizes Won vs Remaining + Per-Prize Drop Chance % */}
-              <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-amber-200">
-                    ფიზიკური საჩუქრები (მარაგი, ფოტო და მოგების შანსი %)
-                  </h3>
-                  <span className="text-[11px] text-white/55">
-                    რაც დაბალია %, მით იშვიათად ამოვარდება
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  {state.prizes.map((p) => {
-                    const remaining = Math.max(0, p.totalStock - p.wonCount);
-                    const weightVal = Math.max(1, p.weight ?? 15);
-                    const sharePct = totalWeight > 0 ? Math.round((weightVal / totalWeight) * 100) : 0;
-                    return (
-                      <div
-                        key={p.id}
-                        className="p-3.5 rounded-xl bg-black/35 border border-white/10 space-y-2.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
+                  {/* Existing Prizes List */}
+                  <div className="space-y-2.5">
+                    {draft.prizes.map((p) => {
+                      const claimed = getPrizeClaimedCount(p, state.claims);
+                      const remaining = getPrizeRemainingStock(p, state.claims);
+                      const isActive = p.active !== false;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`rounded-2xl border p-3.5 transition ${
+                            isActive
+                              ? 'border-white/12 bg-white/5'
+                              : 'border-white/5 bg-white/[0.02] opacity-60'
+                          }`}
+                        >
                           <div className="flex items-center gap-3">
-                            <label
-                              className="relative group cursor-pointer shrink-0"
-                              title="შეცვალე ფოტო (ფონი ავტომატურად მოეშორება)"
-                            >
+                            <label className="relative h-12 w-12 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-white/15 bg-black/30 flex items-center justify-center">
                               <img
                                 src={p.images[0]}
                                 alt={p.name}
-                                className="w-12 h-12 rounded-xl object-contain bg-white/10 p-1 border border-white/10"
+                                className="h-10 w-10 object-contain"
                               />
-                              <span className="absolute inset-0 rounded-xl bg-black/65 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                                <Upload className="w-4 h-4 text-amber-300" />
-                              </span>
                               <input
                                 type="file"
                                 accept="image/*"
-                                className="hidden"
                                 onChange={(e) => handleReplacePrizePhoto(p.id, e)}
+                                className="hidden"
                               />
                             </label>
-                            <div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm font-bold">{p.name}</span>
-                                <span className="px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/35 text-amber-300 text-[10px] font-extrabold">
-                                  შანსი: {sharePct}%
-                                </span>
-                              </div>
-                              {p.description && (
-                                <div className="text-[11px] text-white/75 mt-0.5">
-                                  {p.description}
-                                </div>
-                              )}
-                              <div className="text-[11px] text-white/60 mt-0.5">
-                                მოგებული: <strong className="text-emerald-300">{p.wonCount}</strong> • დარჩენილი:{' '}
-                                <strong className="text-amber-300">{remaining}</strong> (სულ: {p.totalStock})
-                              </div>
+
+                            <div className="min-w-0 flex-1">
+                              <input
+                                type="text"
+                                value={p.name}
+                                onChange={(e) =>
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    prizes: prev.prizes.map((x) =>
+                                      x.id === p.id ? { ...x, name: e.target.value } : x
+                                    ),
+                                  }))
+                                }
+                                className="w-full bg-transparent text-sm font-bold text-white outline-none border-b border-transparent focus:border-[#f0d18c]/50"
+                              />
+                              <p className="text-[11px] text-white/60 mt-0.5">
+                                დარჩა: <strong className="text-emerald-300">{remaining}</strong> /{' '}
+                                {p.totalStock} • გაცემულია: {claimed}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() =>
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    prizes: prev.prizes.map((x) =>
+                                      x.id === p.id ? { ...x, active: !isActive } : x
+                                    ),
+                                  }))
+                                }
+                                title={isActive ? 'დამალვა' : 'გააქტიურება'}
+                                className="rounded-lg border border-white/15 bg-white/5 p-1.5 text-white/75"
+                              >
+                                {isActive ? (
+                                  <Eye className="h-3.5 w-3.5" />
+                                ) : (
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              <button
+                                onClick={() =>
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    prizes: prev.prizes.filter((x) => x.id !== p.id),
+                                  }))
+                                }
+                                title="წაშლა"
+                                className="rounded-lg border border-red-400/30 bg-red-500/10 p-1.5 text-red-300"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              onClick={() => adjustPrizeStock(p.id, -1)}
-                              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
-                              title="მარაგის შემცირება"
-                            >
-                              <Minus className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => adjustPrizeStock(p.id, 1)}
-                              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
-                              title="მარაგის დამატება"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => manualGrantPrize(p.id)}
-                              disabled={remaining === 0}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                            >
-                              ხელით გაცემა
-                            </button>
-                            <button
-                              onClick={() => deletePrize(p.id)}
-                              className="p-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 cursor-pointer"
-                              title="საჩუქრის წაშლა"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-xs">
+                            <div className="flex items-center gap-2">
+                              <span className="text-white/60">მარაგი:</span>
+                              <button
+                                onClick={() =>
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    prizes: prev.prizes.map((x) =>
+                                      x.id === p.id
+                                        ? { ...x, totalStock: Math.max(claimed, x.totalStock - 1) }
+                                        : x
+                                    ),
+                                  }))
+                                }
+                                className="rounded-lg bg-white/10 p-1 hover:bg-white/20"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="w-6 text-center font-bold">{p.totalStock}</span>
+                              <button
+                                onClick={() =>
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    prizes: prev.prizes.map((x) =>
+                                      x.id === p.id ? { ...x, totalStock: x.totalStock + 1 } : x
+                                    ),
+                                  }))
+                                }
+                                className="rounded-lg bg-white/10 p-1 hover:bg-white/20"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
 
-                        {/* Intuitive Per-Prize Percentage Slider & Input */}
-                        <div className="flex items-center gap-3 pt-1 border-t border-white/5">
-                          <span className="text-[11px] text-white/60 shrink-0">
-                            ამოვარდნის %:
-                          </span>
-                          <input
-                            type="range"
-                            min={1}
-                            max={100}
-                            value={weightVal}
-                            onChange={(e) => updatePrizeWeight(p.id, Number(e.target.value))}
-                            className="flex-1 accent-amber-400 cursor-pointer h-1.5"
-                          />
-                          <div className="flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-white/10 border border-white/15">
-                            <input
-                              type="number"
-                              min={1}
-                              max={100}
-                              value={weightVal}
-                              onChange={(e) => updatePrizeWeight(p.id, Number(e.target.value))}
-                              className="w-10 bg-transparent text-center text-xs font-bold text-amber-300 focus:outline-none"
-                            />
-                            <span className="text-[10px] text-amber-300/80">%</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-white/60">წონა:</span>
+                              <input
+                                type="range"
+                                min={1}
+                                max={60}
+                                value={p.weight || 15}
+                                onChange={(e) =>
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    prizes: prev.prizes.map((x) =>
+                                      x.id === p.id ? { ...x, weight: Number(e.target.value) } : x
+                                    ),
+                                  }))
+                                }
+                                className="w-24 accent-[#f0d18c]"
+                              />
+                              <span className="w-7 text-right font-semibold text-[#ffe39c]">
+                                {p.weight || 15}
+                              </span>
+                            </div>
                           </div>
                         </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {/* TAB 3: WIN PROBABILITY, BLUFF TEXTS & SETTINGS */}
+              {activeTab === 'odds' && (
+                <>
+                  {/* Win Probability & Attempts per Phone */}
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-4">
+                    <div>
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span>🎲 მოგების შანსი</span>
+                        <span className="text-lg text-[#ffe39c]">{draft.winProbability}%</span>
                       </div>
-                    );
-                  })}
-                </div>
-
-                {/* FULL NEW PRIZE CREATOR (Name + Description + Stock + Chance % + Auto BG-Removal Photo!) */}
-                <form
-                  onSubmit={handleAddPrize}
-                  className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 to-emerald-500/5 border border-amber-300/25 space-y-3"
-                >
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-amber-200">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                    <span>ახალი საჩუქრის დამატება (ფოტოს ფონი ავტომატურად მოეშორება)</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input
-                      type="text"
-                      value={newPrizeName}
-                      onChange={(e) => setNewPrizeName(e.target.value)}
-                      placeholder="საჩუქრის სახელი *"
-                      required
-                      className="px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-amber-400"
-                    />
-                    <input
-                      type="text"
-                      value={newPrizeDesc}
-                      onChange={(e) => setNewPrizeDesc(e.target.value)}
-                      placeholder="აღწერა / ინფორმაცია (მაგ. არომატი, ზომა...)"
-                      className="px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-amber-400"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-center">
-                    <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs">
-                      <span className="text-white/65">მარაგი:</span>
                       <input
-                        type="number"
-                        min={1}
-                        max={99}
-                        value={newPrizeStock}
-                        onChange={(e) => setNewPrizeStock(Number(e.target.value))}
-                        className="w-12 bg-transparent text-right font-bold text-white focus:outline-none"
-                      />
-                    </label>
-                    <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs">
-                      <span className="text-white/65">შანსი (%):</span>
-                      <input
-                        type="number"
-                        min={1}
+                        type="range"
+                        min={0}
                         max={100}
-                        value={newPrizeWeight}
-                        onChange={(e) => setNewPrizeWeight(Number(e.target.value))}
-                        className="w-12 bg-transparent text-right font-bold text-amber-300 focus:outline-none"
+                        value={draft.winProbability}
+                        onChange={(e) =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            winProbability: Number(e.target.value),
+                          }))
+                        }
+                        className="mt-2 w-full accent-[#f0d18c]"
                       />
-                    </label>
-                    <label className="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/18 border border-amber-300/35 text-xs font-bold text-amber-200 cursor-pointer transition">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{processingBg ? 'ფონი იშლება...' : newPrizeImage ? 'ფოტო მზადაა ✓' : 'ფოტოს ატვირთვა'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleNewPrizePhoto}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-
-                  {newPrizeImage && (
-                    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-black/45 border border-emerald-400/30">
-                      <img
-                        src={newPrizeImage}
-                        alt="ფონმოხსნილი პრევიუ"
-                        className="w-14 h-14 object-contain drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]"
-                      />
-                      <div className="text-[11px] text-emerald-200">
-                        ფონი ავტომატურად მოეშორა! ასე ამოვა საჩუქარი ოქროსფერი ნათებიდან ✨
+                      <div className="flex justify-between text-[10px] text-white/50">
+                        <span>0% (მხოლოდ ბლეფი)</span>
+                        <span>50%</span>
+                        <span>100% (ყველა იგებს)</span>
                       </div>
                     </div>
-                  )}
 
-                  <button
-                    type="submit"
-                    disabled={processingBg || !newPrizeName.trim()}
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#f0d18c] to-[#c99b44] hover:brightness-105 disabled:opacity-45 text-[#191416] text-xs font-extrabold cursor-pointer transition"
-                  >
-                    + რეალური საჩუქრის დამატება
-                  </button>
-                </form>
-              </div>
-
-              {/* BLUFF / JOKE / PRANK GIFTS MANAGER (Unlimited Rotating Pool!) */}
-              <div className="p-5 rounded-2xl bg-white/5 border border-purple-300/20 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-bold text-purple-200">
-                    <Laugh className="w-4 h-4 text-purple-300" />
-                    <span>ბლეფი / სახუმარო საჩუქრები (უსასრულოდ ტრიალებს)</span>
-                  </div>
-                  <span className="text-[11px] text-white/55">
-                    არასდროს იწურება • ტრიალებს წაგებისას
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  {(state.bluffOutcomes || []).map((b) => (
-                    <div
-                      key={b.id}
-                      className="flex items-start justify-between gap-3 p-3 rounded-xl bg-black/35 border border-white/10"
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        {b.image ? (
-                          <img
-                            src={b.image}
-                            alt={b.headline}
-                            className="w-10 h-10 rounded-lg object-contain bg-white/10 p-1 shrink-0"
-                          />
-                        ) : (
-                          <span className="text-lg shrink-0">🎭</span>
-                        )}
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-purple-200">{b.headline}</div>
-                          <div className="text-[11px] text-white/80 mt-0.5">{b.message}</div>
-                          {b.revealText && (
-                            <div className="text-[10px] text-amber-200/80 mt-0.5">
-                              ღილაკი „{b.revealButtonText || 'ნახვა'}“ → {b.revealText}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => deleteBluff(b.id)}
-                        className="p-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 shrink-0 cursor-pointer"
-                        title="წაშლა"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <form
-                  onSubmit={handleAddBluff}
-                  className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-300/25 space-y-2.5"
-                >
-                  <div className="text-xs font-bold text-purple-200">
-                    + ახალი ბლეფი / სახუმარო საჩუქრის დამატება
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={bluffHeadline}
-                      onChange={(e) => setBluffHeadline(e.target.value)}
-                      placeholder="სათაური (მაგ. სიურპრიზი... 👀)"
-                      className="px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-purple-300"
-                    />
-                    <input
-                      type="text"
-                      value={bluffMessage}
-                      onChange={(e) => setBluffMessage(e.target.value)}
-                      placeholder="მთავარი ხუმრობა / ტექსტი *"
-                      required
-                      className="px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-purple-300"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="text"
-                      value={bluffBtnText}
-                      onChange={(e) => setBluffBtnText(e.target.value)}
-                      placeholder="ღილაკის ტექსტი (არასავალდებულო)"
-                      className="px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-purple-300"
-                    />
-                    <input
-                      type="text"
-                      value={bluffRevealText}
-                      onChange={(e) => setBluffRevealText(e.target.value)}
-                      placeholder="გახსნილი პასუხი (არასავალდებულო)"
-                      className="px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-purple-300"
-                    />
-                    <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/18 border border-purple-300/30 text-xs font-bold text-purple-200 cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{bluffImage ? 'ფოტო ✓' : 'ფოტო (არასავ.)'}</span>
-                      <input type="file" accept="image/*" onChange={handleBluffPhoto} className="hidden" />
-                    </label>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={!bluffMessage.trim()}
-                    className="w-full py-2 rounded-xl bg-purple-400 hover:bg-purple-300 disabled:opacity-45 text-[#140e1a] text-xs font-extrabold cursor-pointer"
-                  >
-                    + ბლეფი საჩუქრის დამატება
-                  </button>
-                </form>
-              </div>
-
-              {/* SHARED CLOUD SYNC (Cross-Phone Live Inventory via Firebase Realtime DB URL) */}
-              <form
-                onSubmit={handleSaveCloudUrl}
-                className="p-4 rounded-2xl bg-sky-500/10 border border-sky-300/25 space-y-2.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-sky-200">
-                    <Cloud className="w-4 h-4 text-sky-300" />
-                    <span>საერთო ონლაინ ბაზა (ყველა ტელეფონის ერთიანი მარაგი)</span>
-                  </div>
-                  {cloudStatus === 'saved' && (
-                    <span className="text-[11px] font-bold text-emerald-300">სინქრონიზებულია ✓</span>
-                  )}
-                  {cloudStatus === 'error' && (
-                    <span className="text-[11px] font-bold text-red-300">კავშირი ვერ მოხერხდა</span>
-                  )}
-                </div>
-                <p className="text-[11px] text-white/65 leading-relaxed">
-                  ყველა ტელეფონმა ერთიანი ამოწურვადი მარაგი რომ გაიზიაროს, ჩაწერე უფასო Firebase Realtime Database-ის URL (ან დაამატე Vercel-ში <code className="text-sky-200">VITE_FIREBASE_DB_URL</code>):
-                </p>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={cloudUrlInput}
-                    onChange={(e) => setCloudUrlInput(e.target.value)}
-                    placeholder="https://your-project-default-rtdb.europe-west1.firebasedatabase.app"
-                    className="flex-1 px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs focus:outline-none focus:border-sky-300"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#0c1620] text-xs font-extrabold cursor-pointer"
-                  >
-                    მიბმა
-                  </button>
-                </div>
-              </form>
-
-              {/* Per-Phone Device Logs */}
-              <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
-                <h3 className="text-sm font-bold text-amber-200">
-                  ტელეფონების სკანირების და გახსნის ისტორია
-                </h3>
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                  {deviceList.map((dev) => {
-                    const allowed = dev.allowedOpens ?? 1;
-                    const used = dev.opensUsed ?? (dev.hasOpenedGift ? 1 : 0);
-                    const remainingTries = Math.max(0, allowed - used);
-                    return (
-                    <div
-                      key={dev.deviceId}
-                      className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-black/35 border border-white/10 text-xs"
-                    >
+                    <div className="flex items-center justify-between border-t border-white/10 pt-3">
                       <div>
-                        <div className="font-mono text-[11px] text-amber-200">
-                          {dev.deviceId.slice(0, 14)}...{' '}
-                          {dev.deviceId === currentDeviceId && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px]">
-                              ეს მოწყობილობა
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-white/60 mt-0.5">
-                          {dev.userAgentShort} • სკანირება: {dev.scanCount} • ცდები:{' '}
-                          <strong className="text-amber-300">
-                            {used}/{allowed}
-                          </strong>{' '}
-                          (დარჩა: {remainingTries})
-                        </div>
+                        <p className="text-xs font-bold">📱 გახსნის ლიმიტი 1 ტელეფონზე</p>
+                        <p className="text-[11px] text-white/55">სტანდარტულად 1 ცდა</p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          onClick={() => onGrantExtraAttempts(dev.deviceId, 1)}
-                          className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 text-[11px] font-bold cursor-pointer"
-                          title="მიანიჭე +1 დამატებითი ცდა ამ ტელეფონს"
-                        >
-                          +1 ცდა
-                        </button>
-                        <button
-                          onClick={() => onGrantExtraAttempts(dev.deviceId, 3)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-400/20 hover:bg-emerald-400/35 text-emerald-200 text-[11px] font-bold cursor-pointer"
-                          title="მიანიჭე +3 დამატებითი ცდა ამ ტელეფონს"
-                        >
-                          +3 ცდა
-                        </button>
-                        {dev.hasOpenedGift ? (
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                              dev.outcome?.type === 'win'
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : 'bg-white/10 text-white/80'
+                      <div className="flex items-center gap-2">
+                        {[1, 2, 3].map((n) => (
+                          <button
+                            key={n}
+                            onClick={() =>
+                              updateDraft((prev) => ({ ...prev, defaultAllowedOpens: n }))
+                            }
+                            className={`h-8 w-8 rounded-lg text-xs font-bold ${
+                              (draft.defaultAllowedOpens ?? 1) === n
+                                ? 'bg-[#f0d18c] text-[#141008]'
+                                : 'bg-white/10 text-white/75'
                             }`}
                           >
-                            {dev.outcome?.type === 'win'
-                              ? `მოიგო: ${dev.outcome.prizeName}`
-                              : dev.outcome?.type === 'prank'
-                              ? 'შეწყვეტა'
-                              : 'წააგო'}
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 text-[11px] font-bold">
-                            გახსნის უფლება აქვს
-                          </span>
-                        )}
+                            {n}
+                          </button>
+                        ))}
                       </div>
                     </div>
-                    );
-                  })}
-                </div>
-              </div>
 
-              {/* Actions Footer */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={onUnlockCurrentDevice}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-xs font-bold cursor-pointer"
-                  >
-                    <Unlock className="w-3.5 h-3.5" />
-                    <span>ამ ტელეფონის განბლოკვა (ტესტი)</span>
-                  </button>
-                  <button
-                    onClick={resetQrScans}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-xs font-bold cursor-pointer"
-                  >
-                    <QrCode className="w-3.5 h-3.5" />
-                    <span>QR-ის განულება</span>
-                  </button>
-                  {!confirmResetAll ? (
-                    <button
-                      onClick={() => setConfirmResetAll(true)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-red-500/20 hover:bg-red-500/35 border border-red-400/30 text-red-200 text-xs font-bold cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>ყველაფრის განულება</span>
-                    </button>
-                  ) : (
-                    <div className="inline-flex items-center gap-1.5">
+                    <div className="space-y-2 border-t border-white/10 pt-3">
+                      <label className="text-xs font-bold text-[#ffe39c]">
+                        📍 საჩუქრის ასაღები მისამართი / ტექსტი
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.locationNote}
+                        onChange={(e) =>
+                          updateDraft((prev) => ({ ...prev, locationNote: e.target.value }))
+                        }
+                        className="w-full rounded-xl border border-white/15 bg-[#0a100e] px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Bluff / Joke Texts Manager */}
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
+                    <p className="text-xs font-bold text-[#ffe39c]">
+                      😂 ბლეფ / ხუმრობის ტექსტები ({draft.bluffOutcomes.length}) — ავტომატური
+                      როტაცია გამეორების გარეშე
+                    </p>
+
+                    <form onSubmit={handleAddBluff} className="space-y-2 rounded-xl bg-black/25 p-3">
+                      <input
+                        type="text"
+                        value={bluffHeadline}
+                        onChange={(e) => setBluffHeadline(e.target.value)}
+                        placeholder="სათაური (მაგ: სიურპრიზი... 😅)"
+                        className="w-full rounded-lg border border-white/15 bg-[#0a100e] px-3 py-2 text-xs text-white"
+                      />
+                      <textarea
+                        rows={2}
+                        value={bluffMessage}
+                        onChange={(e) => setBluffMessage(e.target.value)}
+                        placeholder="ძირითადი ტექსტი..."
+                        className="w-full rounded-lg border border-white/15 bg-[#0a100e] px-3 py-2 text-xs text-white"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={bluffBtnText}
+                          onChange={(e) => setBluffBtnText(e.target.value)}
+                          placeholder="პრანკ ღილაკი (არასავალდებულო)"
+                          className="rounded-lg border border-white/15 bg-[#0a100e] px-2.5 py-1.5 text-[11px] text-white"
+                        />
+                        <input
+                          type="text"
+                          value={bluffRevealText}
+                          onChange={(e) => setBluffRevealText(e.target.value)}
+                          placeholder="პრანკის პასუხი (არასავალდებულო)"
+                          className="rounded-lg border border-white/15 bg-[#0a100e] px-2.5 py-1.5 text-[11px] text-white"
+                        />
+                      </div>
                       <button
-                        onClick={() => {
-                          onResetAll();
-                          setConfirmResetAll(false);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-red-500 hover:bg-red-400 text-white text-xs font-extrabold shadow-lg cursor-pointer"
+                        type="submit"
+                        disabled={!bluffMessage.trim()}
+                        className="w-full rounded-lg bg-[#f0d18c]/90 py-2 text-xs font-bold text-[#141008] disabled:opacity-40"
                       >
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        <span>დადასტურება: წაშალე ყველაფერი</span>
+                        + ბლეფ ტექსტის დამატება
                       </button>
+                    </form>
+
+                    <div className="space-y-2">
+                      {draft.bluffOutcomes.map((b) => (
+                        <div
+                          key={b.id}
+                          className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-black/25 p-3 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-[#ffe39c]">{b.headline}</p>
+                            <p className="mt-0.5 text-white/80">{b.message}</p>
+                            {b.revealText && (
+                              <p className="mt-1 text-[11px] text-amber-300/80">
+                                პრანკ პასუხი: {b.revealText}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            onClick={() =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                bluffOutcomes: prev.bluffOutcomes.filter((x) => x.id !== b.id),
+                              }))
+                            }
+                            className="rounded-lg border border-red-400/30 bg-red-500/10 p-1.5 text-red-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Cloud URL Config */}
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-sky-300">
+                      <Cloud className="h-4 w-4" />
+                      <span>Firebase Realtime Database URL</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={cloudUrlInput}
+                        onChange={(e) => setCloudUrlInput(e.target.value)}
+                        className="flex-1 rounded-xl border border-white/15 bg-[#0a100e] px-3 py-2 text-xs text-white"
+                      />
                       <button
-                        onClick={() => setConfirmResetAll(false)}
-                        className="px-3 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/80 text-xs font-semibold cursor-pointer"
+                        type="button"
+                        onClick={() => {
+                          setCloudDbUrl(cloudUrlInput);
+                          void handleExplicitSave();
+                        }}
+                        className="rounded-xl bg-sky-500/25 border border-sky-400/40 px-3 text-xs font-bold text-sky-200"
                       >
-                        გაუქმება
+                        შენახვა
                       </button>
                     </div>
+                  </div>
+                </>
+              )}
+
+              {/* TAB 4: DEVICES & SECURITY */}
+              {activeTab === 'devices' && (
+                <>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
+                      <input
+                        type="text"
+                        value={deviceQuery}
+                        onChange={(e) => setDeviceQuery(e.target.value)}
+                        placeholder="ძებნა (iOS, Android, პრიზი...)"
+                        className="w-full rounded-xl border border-white/15 bg-white/5 pl-9 pr-3 py-2 text-xs text-white outline-none focus:border-[#f0d18c]"
+                      />
+                    </div>
+                    <button
+                      onClick={() => void onClearAllDevices()}
+                      className="rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-200 whitespace-nowrap"
+                    >
+                      🔓 ყველას განბლოკვა
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {deviceList.map((dev) => {
+                      const isMe = dev.deviceId === currentDeviceId;
+                      const used = dev.opensUsed ?? (dev.hasOpenedGift ? 1 : 0);
+                      const allowed = dev.allowedOpens ?? 1;
+                      return (
+                        <div
+                          key={dev.deviceId}
+                          className="rounded-2xl border border-white/10 bg-white/5 p-3 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <span className="font-bold text-white">
+                                {dev.userAgentShort} • {dev.deviceId.slice(0, 8)}
+                                {isMe && (
+                                  <span className="ml-1.5 rounded bg-[#f0d18c]/20 px-1.5 py-0.5 text-[10px] text-[#ffe39c]">
+                                    ჩემი
+                                  </span>
+                                )}
+                              </span>
+                              <p className="text-[11px] text-white/55 mt-0.5">
+                                სკანი: {dev.scanCount} • გახსნა: {used}/{allowed} •{' '}
+                                {formatTime(dev.lastSeen)}
+                              </p>
+                              {dev.outcome && (
+                                <p className="mt-1 text-[11px] font-medium text-emerald-300">
+                                  შედეგი:{' '}
+                                  {dev.outcome.type === 'win'
+                                    ? `🎁 ${dev.outcome.prizeName} (${
+                                        dev.outcome.claimStatus === 'claimed'
+                                          ? 'აიღო'
+                                          : dev.outcome.claimStatus === 'declined'
+                                          ? 'უარი თქვა'
+                                          : 'მოლოდინში'
+                                      })`
+                                    : `😂 ${dev.outcome.headline}`}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                onClick={() =>
+                                  void onGrantExtraAttempts(dev.deviceId, 1, dev.fingerprint)
+                                }
+                                className="rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-200"
+                              >
+                                +1 ცდა
+                              </button>
+                              <button
+                                onClick={() =>
+                                  void onUnlockDevice(dev.deviceId, dev.fingerprint)
+                                }
+                                title="სრული განბლოკვა"
+                                className="rounded-lg border border-white/15 bg-white/10 p-1.5 text-white/80"
+                              >
+                                <Unlock className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Danger Zone: Full Factory Reset */}
+                  <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-red-300">
+                      <AlertTriangle className="h-4 w-4" />
+                      <span>სრული გასუფთავება (ყველა მონაცემის თავიდან დაწყება)</span>
+                    </div>
+                    {!confirmResetAll ? (
+                      <button
+                        onClick={() => setConfirmResetAll(true)}
+                        className="rounded-xl border border-red-400/40 bg-red-500/20 px-4 py-2 text-xs font-bold text-red-200"
+                      >
+                        ყველაფრის განულება
+                      </button>
+                    ) : (
+                      <div className="flex gap-2">
+                        <button
+                          onClick={async () => {
+                            await onResetAll();
+                            setConfirmResetAll(false);
+                            setIsDirty(false);
+                          }}
+                          className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white"
+                        >
+                          დიახ, სრულად გაასუფთავე!
+                        </button>
+                        <button
+                          onClick={() => setConfirmResetAll(false)}
+                          className="rounded-xl bg-white/10 px-4 py-2 text-xs text-white"
+                        >
+                          გაუქმება
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* STICKY EXPLICIT SAVE BAR AT THE BOTTOM (Always Visible!) */}
+            <div className="border-t border-[#f0d18c]/25 bg-[#0b120f]/95 px-4 py-3 backdrop-blur-md">
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-xs">
+                  {saveFeedback === 'saved' ? (
+                    <span className="flex items-center gap-1.5 font-bold text-emerald-300">
+                      <CheckCircle2 className="h-4 w-4" />
+                      შენახულია ყველა ტელეფონისთვის!
+                    </span>
+                  ) : saveFeedback === 'error' ? (
+                    <span className="font-bold text-red-300">
+                      ❌ სერვერთან შენახვა ვერ მოხერხდა
+                    </span>
+                  ) : isDirty ? (
+                    <span className="font-semibold text-amber-300">
+                      ● გაქვს შეუნახავი ცვლილებები
+                    </span>
+                  ) : (
+                    <span className="text-white/55">ყველა ცვლილება სინქრონიზებულია</span>
                   )}
                 </div>
 
                 <button
-                  onClick={onOpenPoster}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-[#191416] text-xs font-extrabold shadow-lg cursor-pointer"
+                  onClick={() => void handleExplicitSave()}
+                  disabled={saving}
+                  className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-extrabold shadow-lg transition active:scale-95 ${
+                    isDirty
+                      ? 'bg-gradient-to-r from-emerald-400 to-emerald-500 text-[#07150e] shadow-emerald-500/30'
+                      : 'bg-gradient-to-r from-[#e6c57a] to-[#c99b44] text-[#141008]'
+                  }`}
                 >
-                  <Printer className="w-4 h-4" />
-                  <span>A4 QR პოსტერი (/qr-poster)</span>
+                  <Save className="h-4 w-4" />
+                  <span>{saving ? 'ინახება...' : 'შენახვა სერვერზე'}</span>
                 </button>
               </div>
             </div>
-          )}
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+          </>
+        )}
+      </div>
+    </div>
   );
 };

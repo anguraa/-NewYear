@@ -101,6 +101,61 @@ interface GalleryVideoFrameProps {
   onSelectMedia?: (item: RoomGalleryItem) => void;
 }
 
+/**
+ * Lightweight zero-lag gilded video poster texture (avoids 3 simultaneous HD MP4
+ * VideoTexture decoders that freeze/crash Android WebGL!). Tapping the frame
+ * opens RoomMediaModal and plays the full HD video cleanly.
+ */
+function createVideoPosterTexture(title: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d')!;
+
+  const g = ctx.createLinearGradient(0, 0, 256, 384);
+  g.addColorStop(0, '#12291f');
+  g.addColorStop(0.5, '#1d3b2c');
+  g.addColorStop(1, '#0d1a14');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 384);
+
+  // Subtle gold inner border
+  ctx.strokeStyle = 'rgba(240, 209, 140, 0.45)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(14, 14, 228, 356);
+
+  // Glowing golden play button circle
+  ctx.fillStyle = 'rgba(240, 209, 140, 0.22)';
+  ctx.beginPath();
+  ctx.arc(128, 175, 44, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f0d18c';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Play triangle
+  ctx.fillStyle = '#fff5d6';
+  ctx.beginPath();
+  ctx.moveTo(116, 155);
+  ctx.lineTo(152, 175);
+  ctx.lineTo(116, 195);
+  ctx.closePath();
+  ctx.fill();
+
+  // Title caption
+  ctx.fillStyle = '#f5ead4';
+  ctx.font = '600 18px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(title, 128, 260);
+  ctx.fillStyle = '#f0d18c';
+  ctx.font = '500 13px sans-serif';
+  ctx.fillText('▶ დააჭირე საყურებლად', 128, 290);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
   item,
   pos,
@@ -111,28 +166,13 @@ const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
 }) => {
   const [hovered, setHovered] = useState(false);
 
-  const videoTex = useMemo(() => {
-    const vid = document.createElement('video');
-    vid.src = item.src;
-    vid.crossOrigin = 'anonymous';
-    vid.loop = true;
-    vid.muted = true;
-    vid.playsInline = true;
-    vid.preload = 'metadata';
-    vid.play().catch(() => {});
-    const tex = new THREE.VideoTexture(vid);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return { tex, vid };
-  }, [item.src]);
+  const posterTex = useMemo(() => createVideoPosterTexture(item.title), [item.title]);
 
   useEffect(() => {
     return () => {
-      videoTex.vid.pause();
-      videoTex.vid.removeAttribute('src');
-      videoTex.vid.load();
-      videoTex.tex.dispose();
+      posterTex.dispose();
     };
-  }, [videoTex]);
+  }, [posterTex]);
 
   return (
     <group
@@ -154,7 +194,7 @@ const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
       }}
     >
       {/* Gilded Brass Frame */}
-      <mesh castShadow>
+      <mesh>
         <boxGeometry args={[w + 0.16, h + 0.16, 0.06]} />
         <meshStandardMaterial
           color={hovered ? '#f0cf7b' : '#c9a252'}
@@ -169,10 +209,10 @@ const GalleryVideoFrame: React.FC<GalleryVideoFrameProps> = ({
         <planeGeometry args={[w + 0.05, h + 0.05]} />
         <meshStandardMaterial color="#f4ece0" roughness={0.85} />
       </mesh>
-      {/* Live Muted Video Preview Texture */}
+      {/* Zero-Lag Gilded Video Poster (Tap to Play Full Video in Modal) */}
       <mesh position={[0, 0, 0.036]}>
         <planeGeometry args={[w, h]} />
-        <meshBasicMaterial map={videoTex.tex} toneMapped={false} />
+        <meshBasicMaterial map={posterTex} toneMapped={false} />
       </mesh>
       {/* Golden Play Button Badge (signals clickable video with sound!) */}
       <group position={[0, 0, 0.044]}>

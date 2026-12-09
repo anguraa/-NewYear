@@ -82,6 +82,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
   const [prankRevealed, setPrankRevealed] = useState(false);
   const [claimDecision, setClaimDecision] = useState<'pending' | 'claimed' | 'declined'>('pending');
   const timersRef = useRef<number[]>([]);
+  const drawFiredRef = useRef(false);
   const iosHapticLabelRef = useRef<HTMLLabelElement>(null);
   const iosHapticInputRef = useRef<HTMLInputElement>(null);
 
@@ -100,6 +101,7 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
   useEffect(() => {
     clearTimers();
     if (!gift) return;
+    drawFiredRef.current = false;
     setPrankRevealed(false);
     setClaimDecision('pending');
     setChestPhase('closed');
@@ -144,7 +146,9 @@ export const GiftFlowModal: React.FC<GiftFlowModalProps> = ({
       return;
     }
 
-    // Final tap reached! Strong celebratory haptic burst -> Golden light pours out -> Prize emerges!
+    // Final tap reached! Guard strictly against double-tap race conditions
+    if (drawFiredRef.current) return;
+    drawFiredRef.current = true;
     triggerHaptic([120, 40, 160, 40, 260], iosHapticLabelRef.current);
     setStep('opening');
     setChestPhase('open');

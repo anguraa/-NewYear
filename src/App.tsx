@@ -1,22 +1,34 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { generatePhotoOrnaments, PhotoOrnamentData } from './data/ornamentConfig';
 import { EXACT_COPY, GIFT_HOTSPOTS } from './data/holidayData';
 import { DrawOutcome, GiftHotspot, HolidayAppState, RoomGalleryItem } from './types/holiday';
 import {
-  claimWonPrize,
-  declineWonPrize,
-  executeGiftDraw,
+  claimWonPrizeAtomic,
+  declineWonPrizeAtomic,
+  executeGiftDrawAtomic,
   getDefaultState,
+  getDeviceFingerprint,
+  getEffectiveDeviceLock,
   getOrCreateDeviceId,
-  loadAppState,
   loadBrokenOrnaments,
-  recordDeviceVisit,
-  saveAppState,
+  loadLocalCache,
+  mergeCloudSnapshot,
+  readFromIndexedDB,
+  recordDeviceVisitAtomic,
+  saveAdminConfigToCloud,
   saveBrokenOrnaments,
+  saveLocalCache,
 } from './lib/storageRepo';
-import { fetchCloudState, getCloudDbUrl } from './lib/cloudSync';
+import {
+  clearCloudDevicesAndClaims,
+  deleteClaimRecord,
+  fetchCloudV2Snapshot,
+  pushDeviceRecord,
+  pushFingerprintLock,
+  resetEntireCloudV2,
+} from './lib/cloudSync';
 import { audioEngine } from './lib/audioEngine';
 import { Experience } from './components/scene/Experience';
 import { MobileHUD } from './components/ui/MobileHUD';
@@ -37,14 +49,15 @@ function getRoute(): '/' | '/qr' {
 
 export const App: React.FC = () => {
   const [route, setRoute] = useState<'/' | '/qr'>(getRoute);
-  const [deviceId] = useState<string>(() => getOrCreateDeviceId());
-  const [appState, setAppState] = useState<HolidayAppState>(() => loadAppState());
+  const [deviceId, setDeviceId] = useState<string>(() => getOrCreateDeviceId());
+  const [fingerprint] = useState<string>(() => getDeviceFingerprint());
+  const [appState, setAppState] = useState<HolidayAppState>(() => loadLocalCache());
+  const [cloudConnected, setCloudConnected] = useState(false);
   const [brokenOrnaments, setBrokenOrnaments] = useState<string[]>(() =>
     loadBrokenOrnaments()
   );
 
   const [selectedOrnament, setSelectedOrnament] = useState<PhotoOrnamentData | null>(null);
-  const [discoveredIds, setDiscoveredIds] = useState<Set<number>>(() => new Set());
   const [resetSignal, setResetSignal] = useState(0);
   const [findNextSignal, setFindNextSignal] = useState(0);
   const [shakeSignal, setShakeSignal] = useState(0);
@@ -60,43 +73,69 @@ export const App: React.FC = () => {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [adminTestMode, setAdminTestMode] = useState(false);
 
-  const secretTapsRef = useRef<number[]>([]);
   const visitRecordedRef = useRef(false);
 
-  // Record QR scan on first mount + sync with Cloud DB if configured
+  const isMobile = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.innerWidth < 768 ||
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    );
+  }, []);
+
+  // Failsafe: never let any Android/iOS phone stay stuck on the loading overlay!
+  useEffect(() => {
+    const t = window.setTimeout(() => setReady(true), 2000);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  // Recover deviceId from IndexedDB if Android cleared localStorage/cookies
+  useEffect(() => {
+    void readFromIndexedDB('qr_holiday_device_id_v2').then((savedId) => {
+      if (savedId && savedId !== deviceId) {
+        setDeviceId(savedId);
+      }
+    });
+  }, [deviceId]);
+
+  const refreshFromCloud = useCallback(async () => {
+    const snap = await fetchCloudV2Snapshot();
+    if (snap) {
+      setCloudConnected(true);
+      setAppState((local) => mergeCloudSnapshot(local, snap));
+    }
+  }, []);
+
+  // Initial Cloud Sync + Record Atomic Visit (NEVER overwrites Admin config or other devices!)
   useEffect(() => {
     if (visitRecordedRef.current) return;
     visitRecordedRef.current = true;
-    const syncInit = async () => {
-      const remote = await fetchCloudState();
-      if (remote) {
-        setAppState((local) => {
-          const merged = (remote.updatedAt ?? 0) >= (local.updatedAt ?? 0) ? remote : local;
-          return recordDeviceVisit(merged, deviceId);
-        });
+    const init = async () => {
+      const snap = await fetchCloudV2Snapshot();
+      if (snap) {
+        setCloudConnected(true);
+        // If Firebase /v2/config does not exist yet on first-ever boot, seed it once
+        let baseState = mergeCloudSnapshot(loadLocalCache(), snap);
+        if (!snap.config) {
+          await saveAdminConfigToCloud(baseState);
+        }
+        const withVisit = await recordDeviceVisitAtomic(baseState, deviceId, fingerprint);
+        setAppState(withVisit);
       } else {
-        setAppState((prev) => recordDeviceVisit(prev, deviceId));
+        const withVisit = await recordDeviceVisitAtomic(loadLocalCache(), deviceId, fingerprint);
+        setAppState(withVisit);
       }
     };
-    void syncInit();
-  }, [deviceId]);
+    void init();
+  }, [deviceId, fingerprint]);
 
-  // Live cross-phone polling every 3.5s when Cloud DB URL is connected
+  // Live Cross-Phone Polling every 3.5s (pulls Admin config changes, new prizes, win%, & live stock!)
   useEffect(() => {
-    if (!getCloudDbUrl()) return;
-    const id = window.setInterval(async () => {
-      const remote = await fetchCloudState();
-      if (!remote) return;
-      setAppState((prev) => {
-        if ((remote.updatedAt ?? 0) > (prev.updatedAt ?? 0)) {
-          saveAppState(remote, false);
-          return remote;
-        }
-        return prev;
-      });
+    const id = window.setInterval(() => {
+      void refreshFromCloud();
     }, 3500);
     return () => window.clearInterval(id);
-  }, []);
+  }, [refreshFromCloud]);
 
   // Smartphone shake detection + Ctrl+Shift+A hidden admin shortcut
   useEffect(() => {
@@ -125,14 +164,6 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  const isMobile = useMemo(() => {
-    if (typeof window === 'undefined') return false;
-    return (
-      window.innerWidth < 768 ||
-      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-    );
-  }, []);
-
   const ornaments = useMemo(() => generatePhotoOrnaments(), []);
 
   useEffect(() => {
@@ -154,21 +185,9 @@ export const App: React.FC = () => {
     setRoute(to);
   };
 
-  const currentDevice = appState.devices[deviceId];
-  const allowedOpens = currentDevice?.allowedOpens ?? 1;
-  const opensUsed = currentDevice?.opensUsed ?? (currentDevice?.hasOpenedGift ? 1 : 0);
-  const effectiveLocked = adminTestMode ? false : opensUsed >= allowedOpens;
-
-  const handleSelectOrnament = (orn: PhotoOrnamentData | null) => {
-    setSelectedOrnament(orn);
-    if (orn) {
-      setDiscoveredIds((prev) => {
-        const next = new Set(prev);
-        next.add(orn.id);
-        return next;
-      });
-    }
-  };
+  // Strict multi-layer lock checking BOTH deviceId AND hardware fingerprint in Firebase!
+  const lockInfo = getEffectiveDeviceLock(appState, deviceId, fingerprint);
+  const effectiveLocked = adminTestMode ? false : lockInfo.isLocked;
 
   const handleSpinTree = () => {
     audioEngine.playTreeSpinWhoosh();
@@ -190,35 +209,23 @@ export const App: React.FC = () => {
     setBrokenOrnaments([]);
   };
 
-  const handleSecretAdminTap = () => {
-    const now = Date.now();
-    secretTapsRef.current = [
-      ...secretTapsRef.current.filter((t) => now - t < 2400),
-      now,
-    ];
-    if (secretTapsRef.current.length >= 5) {
-      secretTapsRef.current = [];
-      setIsAdminOpen(true);
-    }
-  };
-
   const handleConfirmGiftDraw = (): DrawOutcome => {
     if (forcedPreviewOutcome) {
       const out = forcedPreviewOutcome;
       setForcedPreviewOutcome(null);
       return out;
     }
-    const { nextState, outcome } = executeGiftDraw(appState, deviceId);
+    const { nextState, outcome } = executeGiftDrawAtomic(appState, deviceId, fingerprint);
     setAppState(nextState);
     return outcome;
   };
 
   const handleClaimPrize = (prizeId: string) => {
-    setAppState((prev) => claimWonPrize(prev, deviceId, prizeId));
+    setAppState((prev) => claimWonPrizeAtomic(prev, deviceId, fingerprint, prizeId));
   };
 
   const handleDeclinePrize = () => {
-    setAppState((prev) => declineWonPrize(prev, deviceId));
+    setAppState((prev) => declineWonPrizeAtomic(prev, deviceId, fingerprint));
   };
 
   const handlePreviewOutcome = (type: 'win' | 'prank' | 'loss3') => {
@@ -226,14 +233,14 @@ export const App: React.FC = () => {
     let preview: DrawOutcome;
     if (type === 'win') {
       const samplePrize =
-        appState.prizes[Math.floor(Math.random() * appState.prizes.length)];
+        appState.prizes[Math.floor(Math.random() * Math.max(1, appState.prizes.length))];
       preview = {
         type: 'win',
-        prizeId: samplePrize.id,
-        prizeName: samplePrize.name,
-        prizeDescription: samplePrize.description,
-        prizeImages: samplePrize.images,
-        headline: `გილოცავ! შენ მოიგე — ${samplePrize.name} 🎉`,
+        prizeId: samplePrize?.id,
+        prizeName: samplePrize?.name || 'საჩუქარი',
+        prizeDescription: samplePrize?.description,
+        prizeImages: samplePrize?.images,
+        headline: `გილოცავ! შენ მოიგე — ${samplePrize?.name || 'საჩუქარი'} 🎉`,
         message: EXACT_COPY.winDelivery,
         timestamp: now,
       };
@@ -260,53 +267,110 @@ export const App: React.FC = () => {
     setSelectedGift(GIFT_HOTSPOTS[0]);
   };
 
-  const handleUpdateState = (next: HolidayAppState) => {
-    saveAppState(next);
+  // Explicit Admin Save -> pushes ONLY `/v2/config.json` and awaits confirmation!
+  const handleSaveAdminConfig = async (next: HolidayAppState): Promise<boolean> => {
+    const ok = await saveAdminConfigToCloud(next);
+    setCloudConnected(ok);
     setAppState(next);
+    return ok;
   };
 
-  const handleResetAll = () => {
+  const handleResetAll = async () => {
     const fresh = getDefaultState();
-    saveAppState(fresh);
+    saveLocalCache(fresh);
     setAppState(fresh);
     handleRestoreOrnaments();
+    await resetEntireCloudV2(fresh);
   };
 
-  const handleUnlockCurrentDevice = () => {
-    const prev = appState.devices[deviceId];
+  const handleUnlockDevice = async (targetDeviceId: string, targetFp?: string) => {
+    const prev = appState.devices[targetDeviceId];
     if (!prev) return;
-    handleUpdateState({
+    const updatedDev = {
+      ...prev,
+      hasOpenedGift: false,
+      opensUsed: 0,
+      allowedOpens: Math.max(1, prev.allowedOpens ?? 1),
+      outcome: undefined,
+    };
+    const fpKey = targetFp || prev.fingerprint;
+    const nextFps = { ...appState.fingerprints };
+    if (fpKey) {
+      const unlockedFp = {
+        fingerprint: fpKey,
+        deviceId: targetDeviceId,
+        opensUsed: 0,
+        allowedOpens: updatedDev.allowedOpens,
+        hasOpenedGift: false,
+      };
+      nextFps[fpKey] = unlockedFp;
+      await pushFingerprintLock(unlockedFp);
+    }
+    await pushDeviceRecord(updatedDev);
+    const nextState: HolidayAppState = {
       ...appState,
-      devices: {
-        ...appState.devices,
-        [deviceId]: {
-          ...prev,
-          hasOpenedGift: false,
-          opensUsed: 0,
-          allowedOpens: Math.max(1, prev.allowedOpens ?? 1),
-          outcome: undefined,
-        },
-      },
-    });
+      devices: { ...appState.devices, [targetDeviceId]: updatedDev },
+      fingerprints: nextFps,
+    };
+    saveLocalCache(nextState);
+    setAppState(nextState);
   };
 
-  const handleGrantExtraAttempts = (targetDeviceId: string, extra: number) => {
+  const handleGrantExtraAttempts = async (
+    targetDeviceId: string,
+    extra: number,
+    targetFp?: string
+  ) => {
     const prev = appState.devices[targetDeviceId];
     if (!prev) return;
     const nextAllowed = (prev.allowedOpens ?? 1) + extra;
     const used = prev.opensUsed ?? (prev.hasOpenedGift ? 1 : 0);
-    handleUpdateState({
+    const updatedDev = {
+      ...prev,
+      allowedOpens: nextAllowed,
+      opensUsed: used,
+      hasOpenedGift: used >= nextAllowed,
+    };
+    const fpKey = targetFp || prev.fingerprint;
+    const nextFps = { ...appState.fingerprints };
+    if (fpKey) {
+      const updatedFp = {
+        ...(nextFps[fpKey] || { fingerprint: fpKey, deviceId: targetDeviceId, opensUsed: used }),
+        allowedOpens: nextAllowed,
+        hasOpenedGift: used >= nextAllowed,
+      };
+      nextFps[fpKey] = updatedFp;
+      await pushFingerprintLock(updatedFp);
+    }
+    await pushDeviceRecord(updatedDev);
+    const nextState: HolidayAppState = {
       ...appState,
-      devices: {
-        ...appState.devices,
-        [targetDeviceId]: {
-          ...prev,
-          allowedOpens: nextAllowed,
-          opensUsed: used,
-          hasOpenedGift: used >= nextAllowed,
-        },
-      },
-    });
+      devices: { ...appState.devices, [targetDeviceId]: updatedDev },
+      fingerprints: nextFps,
+    };
+    saveLocalCache(nextState);
+    setAppState(nextState);
+  };
+
+  const handleDeleteClaim = async (claimId: string) => {
+    await deleteClaimRecord(claimId);
+    const nextClaims = { ...appState.claims };
+    delete nextClaims[claimId];
+    const nextState: HolidayAppState = { ...appState, claims: nextClaims };
+    saveLocalCache(nextState);
+    setAppState(nextState);
+  };
+
+  const handleClearAllDevices = async () => {
+    await clearCloudDevicesAndClaims(false);
+    const nextState: HolidayAppState = {
+      ...appState,
+      devices: {},
+      fingerprints: {},
+      totalQrScans: 0,
+    };
+    saveLocalCache(nextState);
+    setAppState(nextState);
   };
 
   if (route === '/qr') {
@@ -328,7 +392,7 @@ export const App: React.FC = () => {
       ) : (
         <Canvas
           shadows="soft"
-          dpr={[1, Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, 2)]}
+          dpr={isMobile ? [1, 1.5] : [1, 2]}
           camera={{ fov: 46, near: 0.05, far: 80, position: [1.5, 3.0, 6.8] }}
           gl={{
             antialias: true,
@@ -338,7 +402,7 @@ export const App: React.FC = () => {
           }}
           style={{ touchAction: 'none' }}
           onCreated={({ gl }) => {
-            setTimeout(() => setReady(true), 450);
+            setTimeout(() => setReady(true), 350);
             gl.domElement.addEventListener('webglcontextlost', (e) => {
               e.preventDefault();
               setContextLost(true);
@@ -350,7 +414,7 @@ export const App: React.FC = () => {
               isMobile={isMobile}
               ornaments={ornaments}
               selectedOrnament={selectedOrnament}
-              onSelectOrnament={handleSelectOrnament}
+              onSelectOrnament={setSelectedOrnament}
               resetSignal={resetSignal}
               findNextSignal={findNextSignal}
               shakeSignal={shakeSignal}
@@ -385,7 +449,7 @@ export const App: React.FC = () => {
       <GiftFlowModal
         gift={selectedGift}
         hasAlreadyOpened={effectiveLocked}
-        previousOutcome={currentDevice?.outcome}
+        previousOutcome={lockInfo.previousOutcome}
         locationNote={appState.locationNote}
         onClose={() => {
           setSelectedGift(null);
@@ -406,15 +470,19 @@ export const App: React.FC = () => {
         isOpen={isAdminOpen}
         state={appState}
         currentDeviceId={deviceId}
+        cloudConnected={cloudConnected}
         adminTestMode={adminTestMode}
         onToggleAdminTestMode={() => setAdminTestMode((v) => !v)}
         onPreviewOutcome={handlePreviewOutcome}
         onRestoreOrnaments={handleRestoreOrnaments}
         onClose={() => setIsAdminOpen(false)}
-        onUpdateState={handleUpdateState}
+        onSaveConfig={handleSaveAdminConfig}
+        onRefreshCloud={refreshFromCloud}
         onResetAll={handleResetAll}
-        onUnlockCurrentDevice={handleUnlockCurrentDevice}
+        onUnlockDevice={handleUnlockDevice}
         onGrantExtraAttempts={handleGrantExtraAttempts}
+        onDeleteClaim={handleDeleteClaim}
+        onClearAllDevices={handleClearAllDevices}
         onOpenPoster={() => {
           setIsAdminOpen(false);
           navigate('/qr');

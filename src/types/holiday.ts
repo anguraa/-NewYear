@@ -7,6 +7,8 @@ export interface PrizeItem {
   wonCount: number;
   /** Relative drop weight (higher = more common, lower = pricier/rarer) */
   weight: number;
+  /** Admin can temporarily hide/disable a prize without deleting it */
+  active?: boolean;
 }
 
 export interface BluffOutcomeItem {
@@ -45,15 +47,36 @@ export interface DrawOutcome {
 
 export interface DeviceRecord {
   deviceId: string;
+  fingerprint?: string;
   firstSeen: string;
   lastSeen: string;
   scanCount: number;
   hasOpenedGift: boolean;
-  allowedOpens?: number; // Default 1; admin can grant +1 / +3 extra attempts!
+  allowedOpens?: number;
   opensUsed?: number;
   openedAt?: string;
   outcome?: DrawOutcome;
   userAgentShort: string;
+}
+
+export interface ClaimRecord {
+  id: string;
+  prizeId: string;
+  prizeName: string;
+  deviceId: string;
+  fingerprint?: string;
+  userAgentShort: string;
+  timestamp: string;
+}
+
+export interface FingerprintLockRecord {
+  fingerprint: string;
+  deviceId: string;
+  opensUsed: number;
+  allowedOpens: number;
+  hasOpenedGift: boolean;
+  lastOpenedAt?: string;
+  outcome?: DrawOutcome;
 }
 
 export interface FriendOrnament {
@@ -61,10 +84,9 @@ export interface FriendOrnament {
   index: number;
   label: string;
   image: string;
-  // 3D Conical tree coordinates for true 360° rotation!
-  y: number; // vertical % on tree (28% top -> 72% bottom)
-  radius: number; // horizontal orbit radius % matching tree width at y
-  angle: number; // initial angle in radians (0..2PI)
+  y: number;
+  radius: number;
+  angle: number;
   baubleColor: string;
   size: number;
 }
@@ -90,13 +112,36 @@ export interface GiftHotspot {
   boxColor: string;
 }
 
+/**
+ * Admin-managed configuration stored exclusively at `/config.json` in Firebase RTDB.
+ * Regular visitor phones NEVER write to `/config.json`, eliminating overwrites!
+ */
+export interface AdminConfig {
+  winProbability: number;
+  prizes: PrizeItem[];
+  bluffOutcomes: BluffOutcomeItem[];
+  qrTargetUrl: string;
+  locationNote: string;
+  giveawayPaused?: boolean;
+  defaultAllowedOpens?: number;
+  welcomeHeadline?: string;
+  configUpdatedAt: number;
+}
+
 export interface HolidayAppState {
   totalQrScans: number;
   winProbability: number;
   prizes: PrizeItem[];
   bluffOutcomes: BluffOutcomeItem[];
   devices: Record<string, DeviceRecord>;
+  claims: Record<string, ClaimRecord>;
+  fingerprints: Record<string, FingerprintLockRecord>;
+  bluffCursor: number;
   qrTargetUrl: string;
   locationNote: string;
+  giveawayPaused?: boolean;
+  defaultAllowedOpens?: number;
+  welcomeHeadline?: string;
+  configUpdatedAt?: number;
   updatedAt?: number;
 }

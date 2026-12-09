@@ -93,6 +93,7 @@ export const INITIAL_PRIZES: PrizeItem[] = [
 ];
 
 // Unlimited rotating bluff / joke / prank outcomes (editable in Admin Panel!)
+// Expanded to 8 varied Georgian messages so consecutive friends never get the same text back-to-back!
 export const INITIAL_BLUFF_OUTCOMES: BluffOutcomeItem[] = [
   {
     id: 'bluff-prank-shetskveta',
@@ -116,6 +117,27 @@ export const INITIAL_BLUFF_OUTCOMES: BluffOutcomeItem[] = [
     headline: 'სამაგიეროდ ნაძვის ხე გვაქვს! 🎄',
     message: EXACT_COPY.loss3,
     allowTreeSpinAction: true,
+  },
+  {
+    id: 'bluff-loss-coffee-dream',
+    headline: 'თითქმის მოიგე! ☕',
+    message: 'ბეწვზე აცდი პრიზს — სამაგიეროდ თბილი განწყობა და ბედნიერი ახალი წელი გერგო 🎄✨',
+  },
+  {
+    id: 'bluff-loss-santa-busy',
+    headline: 'თოვლის ბაბუა დაკავებულია 🎅',
+    message: 'თოვლის ბაბუამ თქვა — ამ ყუთში მხოლოდ ღიმილი და კარგი კარმა ჩავდეო 🥰',
+  },
+  {
+    id: 'bluff-loss-next-year',
+    headline: 'ახალი წლის სურვილი 🌟',
+    message: 'პრიზი სხვა ყუთში დაიმალა, მაგრამ 2027 წელი ყველა სურვილს აგისრულებს! 🥂',
+    allowTreeSpinAction: true,
+  },
+  {
+    id: 'bluff-loss-secret-smile',
+    headline: 'საიდუმლო ბარათი 💌',
+    message: 'გილოცავ! მოიგე ჩვენი ოთახის ყველაზე თბილი მოკითხვა და დაუსრულებელი პოზიტივი ❄️✨',
   },
 ];
 

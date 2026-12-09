@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { CameraControls, Environment, Lightformer } from '@react-three/drei';
@@ -246,7 +246,9 @@ export const Experience: React.FC<ExperienceProps> = ({
           if (selectedOrnament) onSelectOrnament(null);
         }}
       >
-        <CozyRoom onSelectMedia={onSelectMedia} />
+        <Suspense fallback={null}>
+          <CozyRoom onSelectMedia={onSelectMedia} />
+        </Suspense>
         <Fireplace />
         <PhotorealTree
           isMobile={isMobile}
@@ -271,9 +273,10 @@ export const Experience: React.FC<ExperienceProps> = ({
         <SnowSystem />
       </group>
 
-      <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur luminanceThreshold={1.06} intensity={0.46} />
-        <Vignette eskil={false} offset={0.22} darkness={0.44} />
+      {/* Mobile uses multisampling=0 so Android Adreno/Mali GPUs never freeze or crash! */}
+      <EffectComposer multisampling={isMobile ? 0 : 4}>
+        <Bloom mipmapBlur luminanceThreshold={1.06} intensity={isMobile ? 0.36 : 0.46} />
+        <Vignette eskil={false} offset={0.22} darkness={0.4} />
       </EffectComposer>
     </>
   );
