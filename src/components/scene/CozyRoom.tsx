@@ -6,54 +6,93 @@ import { ROOM_GALLERY_ITEMS } from '../../data/holidayData';
 import { RoomGalleryItem } from '../../types/holiday';
 
 /**
- * Generates a crisp 1024x1024 warm European oak hardwood floor texture
- * with smooth subtle grain and realistic satin plank joints.
+ * Generates realistic 1024x1024 European Oak Herringbone Parquet albedo + bump textures
+ * with warm honey-walnut wood variation, fine grain fibers, and beveled plank seams.
  */
-function createLuxuryOakFloorTexture() {
+function createLuxuryOakFloorTextures() {
   const size = 1024;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#3d281a';
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  ctx.fillStyle = '#332014';
   ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#707070';
+  bCtx.fillRect(0, 0, size, size);
 
-  const plankH = 128;
-  for (let row = 0; row < size / plankH; row++) {
-    const y = row * plankH;
-    const offset = (row % 2) * 256;
-    for (let col = -1; col < 3; col++) {
-      const x = col * 512 + offset;
-      const tone = 48 + ((row * 13 + col * 29) % 16);
-      const grad = ctx.createLinearGradient(x, y, x + 512, y + plankH);
-      grad.addColorStop(0, `rgb(${tone + 26}, ${tone + 8}, ${tone - 6})`);
-      grad.addColorStop(0.5, `rgb(${tone + 20}, ${tone + 4}, ${tone - 10})`);
-      grad.addColorStop(1, `rgb(${tone + 24}, ${tone + 6}, ${tone - 8})`);
+  // Classic Herringbone Parquet Grid
+  const cell = 64;
+  const cols = size / cell;
+  const rows = size / cell;
+
+  for (let r = -2; r < rows + 2; r++) {
+    for (let c = -2; c < cols + 2; c++) {
+      const isHoriz = (r + c) % 2 === 0;
+      const x = c * cell;
+      const y = r * cell;
+      const w = isHoriz ? cell * 2 : cell;
+      const h = isHoriz ? cell : cell * 2;
+      if ((isHoriz && (r + c) % 4 !== 0) || (!isHoriz && (r + c) % 4 !== 1)) continue;
+
+      const seed = Math.abs(r * 37 + c * 73);
+      const tone = 50 + (seed % 26);
+      const grad = isHoriz
+        ? ctx.createLinearGradient(x, y, x + w, y)
+        : ctx.createLinearGradient(x, y, x, y + h);
+      grad.addColorStop(0, `rgb(${tone + 30}, ${tone + 11}, ${tone - 5})`);
+      grad.addColorStop(0.5, `rgb(${tone + 22}, ${tone + 6}, ${tone - 9})`);
+      grad.addColorStop(1, `rgb(${tone + 27}, ${tone + 9}, ${tone - 6})`);
+
       ctx.fillStyle = grad;
-      ctx.fillRect(x, y, 510, plankH - 2);
+      ctx.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
 
-      // Soft natural wood grain fibers
-      ctx.strokeStyle = 'rgba(28, 15, 7, 0.14)';
-      ctx.lineWidth = 1.5;
-      for (let g = 0; g < 18; g++) {
-        const gy = y + 6 + g * 6.8;
+      bCtx.fillStyle = `rgb(${155 + (seed % 30)}, ${155 + (seed % 30)}, ${155 + (seed % 30)})`;
+      bCtx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
+      // Fine organic wood grain streaks
+      ctx.strokeStyle = 'rgba(24, 12, 5, 0.16)';
+      ctx.lineWidth = 1.2;
+      for (let g = 0; g < 7; g++) {
         ctx.beginPath();
-        ctx.moveTo(x, gy);
-        ctx.bezierCurveTo(x + 170, gy + (g % 2 ? 2.5 : -2.5), x + 340, gy - (g % 2 ? 2.5 : -2.5), x + 510, gy);
+        if (isHoriz) {
+          const gy = y + 6 + g * 8.5;
+          ctx.moveTo(x + 2, gy);
+          ctx.bezierCurveTo(x + w * 0.35, gy + 2, x + w * 0.7, gy - 2, x + w - 2, gy);
+        } else {
+          const gx = x + 6 + g * 8.5;
+          ctx.moveTo(gx, y + 2);
+          ctx.bezierCurveTo(gx + 2, y + h * 0.35, gx - 2, y + h * 0.7, gx, y + h - 2);
+        }
         ctx.stroke();
       }
+
+      // Crisp dark beveled plank seam
+      ctx.strokeStyle = 'rgba(16, 8, 3, 0.68)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      bCtx.strokeStyle = '#181818';
+      bCtx.lineWidth = 2.5;
+      bCtx.strokeRect(x + 1, y + 1, w - 2, h - 2);
     }
-    ctx.fillStyle = 'rgba(18, 10, 5, 0.52)';
-    ctx.fillRect(0, y + plankH - 2, size, 2);
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 4);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(5, 5);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(5, 5);
+
+  return { map, bumpMap };
 }
 
 /**
@@ -224,7 +263,7 @@ interface CozyRoomProps {
 }
 
 export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
-  const floorMap = useMemo(() => createLuxuryOakFloorTexture(), []);
+  const { map: floorMap, bumpMap: floorBump } = useMemo(() => createLuxuryOakFloorTextures(), []);
   const rugMap = useMemo(() => createCreamRugTexture(), []);
   const steamRefs = useRef<Array<THREE.Mesh | null>>([]);
   const [hoveredFrame, setHoveredFrame] = useState<string | null>(null);
@@ -269,25 +308,28 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
   useEffect(() => {
     return () => {
       floorMap.dispose();
+      floorBump.dispose();
       rugMap.dispose();
     };
-  }, [floorMap, rugMap]);
+  }, [floorMap, floorBump, rugMap]);
 
   return (
     <group>
-      {/* Warm Satin European Oak Floor */}
+      {/* Warm Satin European Oak Herringbone Parquet Floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <planeGeometry args={[24, 24]} />
         <meshStandardMaterial
           map={floorMap}
-          roughness={0.36}
-          metalness={0.05}
-          envMapIntensity={0.75}
+          bumpMap={floorBump}
+          bumpScale={0.025}
+          roughness={0.32}
+          metalness={0.07}
+          envMapIntensity={0.85}
         />
       </mesh>
 
-      {/* Soft Round Cream Bouclé Rug Under the Tree */}
-      <mesh position={[0.4, 0.012, 0.25]} receiveShadow>
+      {/* Soft Round Cream Bouclé Rug Centered Directly Under the Moved Tree */}
+      <mesh position={[0.55, 0.012, 2.25]} receiveShadow>
         <cylinderGeometry args={[2.95, 3.0, 0.024, 64]} />
         <meshStandardMaterial map={rugMap} roughness={0.95} metalness={0.0} />
       </mesh>
@@ -419,41 +461,67 @@ export const CozyRoom: React.FC<CozyRoomProps> = ({ onSelectMedia }) => {
         <pointLight color="#8ab8f0" intensity={4.8} distance={10} decay={1.6} position={[0, 0.4, 1.1]} />
       </group>
 
-      {/* COZY VELVET ARMCHAIR NEAR THE FIREPLACE (Adds Warm Living-Room Soul!) */}
-      <group position={[-4.25, 0, -0.95]} rotation={[0, 0.72, 0]}>
-        {/* Seat Cushion */}
-        <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.02, 0.26, 0.96]} />
-          <meshStandardMaterial color="#1f4234" roughness={0.86} />
+      {/* SCULPTED PLUSH VELVET ARMCHAIR WITH ROLLED ARMRESTS & SOFT PUFFED PILLOW */}
+      <group position={[-4.25, 0, -0.75]} rotation={[0, 0.72, 0]}>
+        {/* Sculpted Soft Rounded Seat Base & Plush Cushion */}
+        <mesh position={[0, 0.36, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.98, 0.16, 0.92]} />
+          <meshStandardMaterial color="#18362a" roughness={0.88} />
         </mesh>
-        {/* Backrest */}
-        <mesh position={[0, 0.92, -0.38]} rotation={[-0.14, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.02, 0.86, 0.22]} />
-          <meshStandardMaterial color="#1b3a2d" roughness={0.86} />
+        <mesh position={[0, 0.49, 0.03]} scale={[1.05, 0.28, 0.96]} castShadow receiveShadow>
+          <sphereGeometry args={[0.48, 28, 20]} />
+          <meshStandardMaterial color="#214a39" roughness={0.9} />
         </mesh>
-        {/* Left & Right Armrests */}
-        {[-0.46, 0.46].map((ax, i) => (
-          <mesh key={i} position={[ax, 0.65, 0.02]} castShadow receiveShadow>
-            <boxGeometry args={[0.16, 0.34, 0.92]} />
-            <meshStandardMaterial color="#1b3a2d" roughness={0.86} />
-          </mesh>
+
+        {/* Contoured Plush Rounded Backrest Cushion */}
+        <mesh position={[0, 0.94, -0.36]} rotation={[-0.16, 0, 0]} scale={[1.02, 0.98, 0.34]} castShadow receiveShadow>
+          <sphereGeometry args={[0.48, 28, 20]} />
+          <meshStandardMaterial color="#1b3e30" roughness={0.9} />
+        </mesh>
+
+        {/* Rolled Plush Velvet Armrests */}
+        {[-0.48, 0.48].map((ax, i) => (
+          <group key={i} position={[ax, 0.62, 0.02]}>
+            <mesh position={[0, -0.08, 0]} castShadow receiveShadow>
+              <boxGeometry args={[0.16, 0.32, 0.86]} />
+              <meshStandardMaterial color="#18362a" roughness={0.9} />
+            </mesh>
+            <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+              <capsuleGeometry args={[0.095, 0.74, 10, 18]} />
+              <meshStandardMaterial color="#224c3b" roughness={0.88} />
+            </mesh>
+          </group>
         ))}
-        {/* Cream Knit Throw Pillow */}
-        <mesh position={[0.16, 0.72, -0.18]} rotation={[-0.25, -0.2, 0.14]} castShadow>
-          <boxGeometry args={[0.42, 0.38, 0.15]} />
-          <meshStandardMaterial color="#ebe2d3" roughness={0.94} />
-        </mesh>
-        {/* 4 Tapered Oak Legs */}
+
+        {/* Soft Puffed Rounded Cream Knit Throw Pillow with Gold Piping */}
+        <group position={[0.15, 0.73, -0.16]} rotation={[-0.24, -0.22, 0.12]}>
+          <mesh scale={[1.0, 0.92, 0.42]} castShadow>
+            <sphereGeometry args={[0.24, 24, 20]} />
+            <meshStandardMaterial color="#efe6d7" roughness={0.94} />
+          </mesh>
+          <mesh rotation={[0, 0, 0]} scale={[1.0, 0.92, 1]}>
+            <torusGeometry args={[0.225, 0.012, 8, 28]} />
+            <meshStandardMaterial color="#d8b970" roughness={0.45} metalness={0.5} />
+          </mesh>
+        </group>
+
+        {/* 4 Turned Walnut Legs with Brass Ferrules */}
         {[
           [-0.4, -0.36],
           [0.4, -0.36],
           [-0.4, 0.36],
           [0.4, 0.36],
         ].map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, 0.16, lz]}>
-            <cylinderGeometry args={[0.032, 0.02, 0.32, 10]} />
-            <meshStandardMaterial color="#422a1b" roughness={0.5} />
-          </mesh>
+          <group key={i} position={[lx, 0, lz]}>
+            <mesh position={[0, 0.17, 0]}>
+              <cylinderGeometry args={[0.032, 0.02, 0.28, 12]} />
+              <meshStandardMaterial color="#3d2416" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.025, 0]}>
+              <cylinderGeometry args={[0.021, 0.018, 0.05, 12]} />
+              <meshStandardMaterial color="#dfc072" roughness={0.25} metalness={0.92} />
+            </mesh>
+          </group>
         ))}
       </group>
 

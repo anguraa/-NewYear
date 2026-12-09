@@ -144,11 +144,31 @@ export const Fireplace: React.FC = () => {
         <meshStandardMaterial color="#1c1918" roughness={0.45} metalness={0.55} />
       </mesh>
 
+      {/* Architectural Stepped Crown Molding Under the Oak Mantel */}
+      <mesh position={[0, 2.35, 0.12]}>
+        <boxGeometry args={[3.14, 0.1, 1.14]} />
+        <meshStandardMaterial color="#3b2618" roughness={0.48} />
+      </mesh>
+
       {/* Clean Solid Warm-Oak Mantelpiece Shelf */}
       <mesh position={[0, 2.48, 0.12]} receiveShadow>
-        <boxGeometry args={[3.28, 0.18, 1.24]} />
-        <meshStandardMaterial color="#4a3120" roughness={0.44} metalness={0.05} />
+        <boxGeometry args={[3.32, 0.18, 1.28]} />
+        <meshStandardMaterial color="#4a3120" roughness={0.4} metalness={0.06} />
       </mesh>
+
+      {/* Wrought-Iron Fireplace Log Grate */}
+      <group position={[0, 0.25, 0.04]}>
+        {[-0.32, -0.16, 0, 0.16, 0.32].map((gx, idx) => (
+          <mesh key={idx} position={[gx, 0.04, 0]}>
+            <boxGeometry args={[0.025, 0.025, 0.56]} />
+            <meshStandardMaterial color="#1a1716" roughness={0.5} metalness={0.82} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.04, 0.26]}>
+          <boxGeometry args={[0.78, 0.032, 0.032]} />
+          <meshStandardMaterial color="#1a1716" roughness={0.5} metalness={0.82} />
+        </mesh>
+      </group>
 
       {/* Charred Oak Logs & Glowing Ember Bed */}
       <mesh position={[0, 0.34, 0.04]} rotation={[0.08, 0.24, Math.PI / 2]}>

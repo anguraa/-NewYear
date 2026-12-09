@@ -57,13 +57,13 @@ export const Experience: React.FC<ExperienceProps> = ({
   const getHomePose = useCallback(() => {
     if (isPortrait) {
       return {
-        pos: [1.35, 3.05, 10.6] as [number, number, number],
-        target: [0.35, 2.55, 0.05] as [number, number, number],
+        pos: [1.35, 3.05, 10.3] as [number, number, number],
+        target: [0.45, 2.55, 2.1] as [number, number, number],
       };
     }
     return {
-      pos: [1.95, 3.05, 8.6] as [number, number, number],
-      target: [-0.35, 2.75, -0.25] as [number, number, number],
+      pos: [1.85, 3.0, 9.6] as [number, number, number],
+      target: [0.1, 2.65, 1.85] as [number, number, number],
     };
   }, [isPortrait]);
 
@@ -71,7 +71,7 @@ export const Experience: React.FC<ExperienceProps> = ({
     if (!controlsRef.current) return;
     const { pos, target } = getHomePose();
     controlsRef.current.setBoundary(
-      new THREE.Box3(new THREE.Vector3(-6.5, 0.2, -3.2), new THREE.Vector3(6.5, 7.8, 9.5))
+      new THREE.Box3(new THREE.Vector3(-6.2, 0.2, -2.5), new THREE.Vector3(6.2, 7.6, 8.8))
     );
     controlsRef.current.setLookAt(pos[0], pos[1], pos[2], target[0], target[1], target[2], false);
   }, [getHomePose]);
@@ -94,7 +94,7 @@ export const Experience: React.FC<ExperienceProps> = ({
         new THREE.Vector3(
           0.55 + orn.position[0] + norm.x * 0.22,
           orn.position[1] - (0.13 + orn.radius),
-          0.2 + orn.position[2] + norm.z * 0.22
+          2.25 + orn.position[2] + norm.z * 0.22
         );
 
       const dist = isPortrait ? 0.66 : 0.56;
@@ -176,11 +176,11 @@ export const Experience: React.FC<ExperienceProps> = ({
     return () => ctrl.removeEventListener('control', onControl);
   }, [selectedOrnament, camera, onSelectOrnament]);
 
-  // Keep camera strictly INSIDE the cozy room walls at all times during 360° orbit!
+  // Keep camera smoothly inside the cozy room walls while allowing full 360° orbit around the centered tree!
   useFrame(() => {
-    const padX = 8.15;
-    const minZ = -4.65;
-    const maxZ = 10.4;
+    const padX = 8.4;
+    const minZ = -4.95;
+    const maxZ = 11.1;
     let clamped = false;
     if (camera.position.x < -padX) { camera.position.x = -padX; clamped = true; }
     if (camera.position.x > padX) { camera.position.x = padX; clamped = true; }
@@ -198,7 +198,7 @@ export const Experience: React.FC<ExperienceProps> = ({
 
   const handleGiftFocus = (gift: GiftHotspot, worldPos: THREE.Vector3) => {
     if (controlsRef.current) {
-      const dir = new THREE.Vector3(worldPos.x - 0.55, 0, worldPos.z - 0.2).normalize();
+      const dir = new THREE.Vector3(worldPos.x - 0.55, 0, worldPos.z - 2.25).normalize();
       const camPos = worldPos
         .clone()
         .add(dir.multiplyScalar(2.4))
@@ -245,14 +245,14 @@ export const Experience: React.FC<ExperienceProps> = ({
         shadow-camera-bottom={-3}
         shadow-bias={-0.0005}
       />
-      <pointLight position={[0.55, 1.9, 0.2]} color="#ffad42" intensity={2.2} distance={6.5} decay={1.7} />
-      <pointLight position={[0.55, 3.8, 0.2]} color="#ffca6e" intensity={1.7} distance={5.8} decay={1.7} />
+      <pointLight position={[0.55, 1.9, 2.25]} color="#ffad42" intensity={2.2} distance={6.5} decay={1.7} />
+      <pointLight position={[0.55, 3.8, 2.25]} color="#ffca6e" intensity={1.7} distance={5.8} decay={1.7} />
 
       <CameraControls
         ref={controlsRef}
         makeDefault
         minDistance={0.45}
-        maxDistance={8.6}
+        maxDistance={7.6}
         minPolarAngle={0.25}
         maxPolarAngle={Math.PI / 2 - 0.04}
         smoothTime={0.65}

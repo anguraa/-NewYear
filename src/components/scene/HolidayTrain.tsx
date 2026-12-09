@@ -172,7 +172,29 @@ export const HolidayTrain: React.FC = () => {
           <meshStandardMaterial color="#ebc874" roughness={0.2} metalness={0.95} />
         </mesh>
 
-        {/* Engineer Cab with Warm Illuminated Windows & Brass Roof */}
+        {/* Brass Boiler Handrails Along Both Sides */}
+        {[-0.082, 0.082].map((hx, idx) => (
+          <mesh key={idx} position={[hx, 0.175, 0.06]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.0045, 0.0045, 0.28, 8]} />
+            <meshStandardMaterial color="#ebc874" roughness={0.2} metalness={0.95} />
+          </mesh>
+        ))}
+
+        {/* Horizontal Brass Connecting Side Rods Across Driving Wheels */}
+        {[-0.098, 0.098].map((rx, idx) => (
+          <mesh key={idx} position={[rx, 0.048, -0.075]}>
+            <boxGeometry args={[0.008, 0.012, 0.18]} />
+            <meshStandardMaterial color="#e6c36c" roughness={0.22} metalness={0.94} />
+          </mesh>
+        ))}
+
+        {/* Brass Rear Coupler Bar */}
+        <mesh position={[0, 0.068, -0.25]}>
+          <boxGeometry args={[0.025, 0.018, 0.09]} />
+          <meshStandardMaterial color="#d4a64a" roughness={0.28} metalness={0.9} />
+        </mesh>
+
+        {/* Engineer Cab with Warm Illuminated Windows & Curved Brass Roof */}
         <mesh position={[0, 0.18, -0.13]} castShadow>
           <boxGeometry args={[0.17, 0.2, 0.16]} />
           <meshPhysicalMaterial color="#841420" roughness={0.22} metalness={0.38} clearcoat={0.8} />
@@ -181,9 +203,9 @@ export const HolidayTrain: React.FC = () => {
           <boxGeometry args={[0.176, 0.075, 0.09]} />
           <meshBasicMaterial color="#ffe196" toneMapped={false} />
         </mesh>
-        <mesh position={[0, 0.288, -0.13]}>
-          <boxGeometry args={[0.2, 0.024, 0.19]} />
-          <meshStandardMaterial color="#e5c16c" roughness={0.22} metalness={0.9} />
+        <mesh position={[0, 0.292, -0.13]} rotation={[Math.PI / 2, 0, 0]} scale={[1.15, 1, 0.38]}>
+          <cylinderGeometry args={[0.095, 0.095, 0.19, 18]} />
+          <meshStandardMaterial color="#e5c16c" roughness={0.22} metalness={0.92} />
         </mesh>
 
         {/* 6 Rotating Brass-Rimmed Crimson Wheels */}

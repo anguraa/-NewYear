@@ -20,7 +20,7 @@ export interface TreeDimensions {
 }
 
 export const TREE_DIMS: TreeDimensions = {
-  treePosition: [0.55, 0, 0.2],
+  treePosition: [0.55, 0, 2.25],
   treeHeight: 5.5,
   baseY: 0.58,
   maxRadius: 2.05,
