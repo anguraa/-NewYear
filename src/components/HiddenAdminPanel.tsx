@@ -438,15 +438,15 @@ export const HiddenAdminPanel: React.FC<HiddenAdminPanelProps> = ({
                   {/* KPI Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
-                      <p className="text-[11px] text-white/60">სულ სკანი</p>
-                      <p className="mt-1 text-2xl font-extrabold text-[#ffe39c]">
-                        {state.totalQrScans}
+                      <p className="text-[11px] text-white/60">უნიკალური ტელეფონი</p>
+                      <p className="mt-1 text-2xl font-extrabold text-sky-300">
+                        {deviceList.length}
                       </p>
                     </div>
                     <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
-                      <p className="text-[11px] text-white/60">ტელეფონები</p>
-                      <p className="mt-1 text-2xl font-extrabold text-sky-300">
-                        {deviceList.length}
+                      <p className="text-[11px] text-white/60">სულ სკანი (ვიზიტი)</p>
+                      <p className="mt-1 text-2xl font-extrabold text-[#ffe39c]">
+                        {state.totalQrScans}
                       </p>
                     </div>
                     <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">

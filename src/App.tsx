@@ -76,8 +76,8 @@ function detectOwnerDevice(): boolean {
 export const App: React.FC = () => {
   const [route, setRoute] = useState<'/' | '/qr'>(getRoute);
   const [isOwnerDevice, setIsOwnerDevice] = useState<boolean>(() => detectOwnerDevice());
-  const [deviceId, setDeviceId] = useState<string>(() => getOrCreateDeviceId());
   const [fingerprint] = useState<string>(() => getDeviceFingerprint());
+  const [deviceId, setDeviceId] = useState<string>(() => getOrCreateDeviceId(fingerprint));
   const [appState, setAppState] = useState<HolidayAppState>(() => loadLocalCache());
   const [cloudConnected, setCloudConnected] = useState(false);
   const [brokenOrnaments, setBrokenOrnaments] = useState<string[]>(() =>
@@ -122,14 +122,15 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(t);
   }, []);
 
-  // Recover deviceId from IndexedDB if Android cleared localStorage/cookies
+  // Recover deviceId from IndexedDB ONLY if fingerprint fallback was used
   useEffect(() => {
+    if (fingerprint !== 'fp_fallback') return;
     void readFromIndexedDB('qr_holiday_device_id_v2').then((savedId) => {
       if (savedId && savedId !== deviceId) {
         setDeviceId(savedId);
       }
     });
-  }, [deviceId]);
+  }, [deviceId, fingerprint]);
 
   const refreshFromCloud = useCallback(async () => {
     const snap = await fetchCloudV2Snapshot();

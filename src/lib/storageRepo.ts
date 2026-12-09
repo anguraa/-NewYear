@@ -247,7 +247,21 @@ export function saveVisitorNameLocal(name: string) {
   }
 }
 
-export function getOrCreateDeviceId(): string {
+export function getOrCreateDeviceId(fingerprint?: string): string {
+  // Use deterministic hardware fingerprint as canonical deviceId whenever available so
+  // 1 physical phone / PC ALWAYS maps to 1 single device record (even across Incognito,
+  // QR WebViews, Safari/Chrome, or localhost vs Vercel!).
+  if (fingerprint && fingerprint !== 'fp_fallback') {
+    try {
+      localStorage.setItem(DEVICE_KEY, fingerprint);
+    } catch {
+      // ignore
+    }
+    setCookie(DEVICE_KEY, fingerprint);
+    saveToIndexedDB(DEVICE_KEY, fingerprint);
+    return fingerprint;
+  }
+
   let id: string | null = null;
   try {
     id = localStorage.getItem(DEVICE_KEY) || getCookie(DEVICE_KEY);
@@ -398,6 +412,55 @@ function normalizePrizes(prizes: PrizeItem[]): PrizeItem[] {
 }
 
 /**
+ * Collapses any legacy duplicate device records that share the same hardware fingerprint
+ * into 1 single canonical device entry so 1 physical phone = 1 device!
+ */
+function deduplicateDevicesByFingerprint(
+  devices: Record<string, DeviceRecord>
+): Record<string, DeviceRecord> {
+  const byKey = new Map<string, DeviceRecord>();
+  for (const dev of Object.values(devices || {})) {
+    if (!dev || !dev.deviceId) continue;
+    const key =
+      dev.fingerprint && dev.fingerprint !== 'fp_fallback' ? dev.fingerprint : dev.deviceId;
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, dev);
+    } else {
+      const prevTime = new Date(prev.lastSeen || 0).getTime();
+      const curTime = new Date(dev.lastSeen || 0).getTime();
+      const newer = curTime >= prevTime ? dev : prev;
+      const older = curTime >= prevTime ? prev : dev;
+      const canonicalId =
+        prev.deviceId === key ? prev.deviceId : dev.deviceId === key ? dev.deviceId : newer.deviceId;
+      byKey.set(key, {
+        ...older,
+        ...newer,
+        deviceId: canonicalId,
+        firstSeen:
+          new Date(older.firstSeen || 0).getTime() <= new Date(newer.firstSeen || 0).getTime()
+            ? older.firstSeen
+            : newer.firstSeen,
+        scanCount: Math.max(prev.scanCount || 1, dev.scanCount || 1),
+        opensUsed: Math.max(prev.opensUsed ?? 0, dev.opensUsed ?? 0),
+        allowedOpens: Math.max(prev.allowedOpens ?? 1, dev.allowedOpens ?? 1),
+        hasOpenedGift: prev.hasOpenedGift || dev.hasOpenedGift,
+        outcome: newer.outcome || older.outcome,
+        retryRequested: newer.retryRequested || older.retryRequested,
+        retryMessage: newer.retryMessage || older.retryMessage,
+        forcedPrizeId: newer.forcedPrizeId || older.forcedPrizeId,
+        visitorName: newer.visitorName || older.visitorName,
+      });
+    }
+  }
+  const out: Record<string, DeviceRecord> = {};
+  for (const rec of byKey.values()) {
+    out[rec.deviceId] = rec;
+  }
+  return out;
+}
+
+/**
  * Merges a live CloudV2Snapshot from Firebase into local state cleanly.
  * Admin `/v2/config` ALWAYS wins over local defaults so every phone instantly sees Admin edits!
  */
@@ -406,14 +469,14 @@ export function mergeCloudSnapshot(
   snap: CloudV2Snapshot
 ): HolidayAppState {
   const cfg = snap.config;
-  const devices = snap.devices && typeof snap.devices === 'object' ? snap.devices : {};
+  const rawDevices = snap.devices && typeof snap.devices === 'object' ? snap.devices : {};
   const claims = snap.claims && typeof snap.claims === 'object' ? snap.claims : {};
   const fingerprints =
     snap.fingerprints && typeof snap.fingerprints === 'object' ? snap.fingerprints : {};
   const bluffCursor = typeof snap.meta?.bluffCursor === 'number' ? snap.meta.bluffCursor : local.bluffCursor;
 
-  // Merge local device record if not yet synced to cloud
-  const mergedDevices: Record<string, DeviceRecord> = { ...devices };
+  // Deduplicate any legacy multi-tab/multi-browser records sharing the same hardware fingerprint
+  const mergedDevices: Record<string, DeviceRecord> = deduplicateDevicesByFingerprint(rawDevices);
   const mergedClaims: Record<string, ClaimRecord> = { ...claims };
   const mergedFps: Record<string, FingerprintLockRecord> = { ...fingerprints };
 
@@ -479,36 +542,62 @@ export function saveLocalCache(state: HolidayAppState) {
   }
 }
 
+const VISIT_SESSION_KEY = 'qr_holiday_visit_counted_v1';
+const SCAN_COOLDOWN_MS = 10 * 60 * 1000; // 10 min cooldown so F5 refreshes NEVER inflate scan count
+
 /**
  * Records a device visit by writing ONLY `/v2/devices/{deviceId}.json` (atomic — never touches config or other devices!).
+ * Deduplicates by hardware fingerprint AND ignores rapid page refreshes so scan counts are 100% real!
  */
 export async function recordDeviceVisitAtomic(
   state: HolidayAppState,
   deviceId: string,
   fingerprint: string
 ): Promise<HolidayAppState> {
-  const now = new Date().toISOString();
-  const existing = state.devices[deviceId];
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const existing =
+    state.devices[deviceId] ||
+    Object.values(state.devices || {}).find(
+      (d) => fingerprint !== 'fp_fallback' && d.fingerprint === fingerprint
+    );
   const fpExisting = state.fingerprints[fingerprint];
   const defaultAllowed = Math.max(1, state.defaultAllowedOpens ?? 1);
 
   const savedName = getSavedVisitorName();
   const detailedModel = await resolveHighEntropyDeviceModel();
 
+  let alreadyCountedInSession = false;
+  try {
+    alreadyCountedInSession = sessionStorage.getItem(VISIT_SESSION_KEY) === '1';
+    sessionStorage.setItem(VISIT_SESSION_KEY, '1');
+  } catch {
+    // ignore
+  }
+
+  const lastSeenMs = existing?.lastSeen ? new Date(existing.lastSeen).getTime() : 0;
+  const withinCooldown = lastSeenMs > 0 && nowMs - lastSeenMs < SCAN_COOLDOWN_MS;
+  const shouldIncrementScan = !existing || (!alreadyCountedInSession && !withinCooldown);
+
+  const canonicalId = existing?.deviceId || deviceId;
+
   const updatedDevice: DeviceRecord = existing
     ? {
         ...existing,
+        deviceId: canonicalId,
         fingerprint,
         visitorName: savedName || existing.visitorName,
         deviceModel: detailedModel,
         lastSeen: now,
-        scanCount: (existing.scanCount || 0) + 1,
+        scanCount: shouldIncrementScan
+          ? (existing.scanCount || 1) + 1
+          : Math.max(1, existing.scanCount || 1),
         allowedOpens: existing.allowedOpens ?? defaultAllowed,
         opensUsed: existing.opensUsed ?? (existing.hasOpenedGift ? 1 : 0),
         userAgentShort: getShortUA(),
       }
     : {
-        deviceId,
+        deviceId: canonicalId,
         fingerprint,
         visitorName: savedName || undefined,
         deviceModel: detailedModel,
@@ -522,12 +611,15 @@ export async function recordDeviceVisitAtomic(
         userAgentShort: getShortUA(),
       };
 
-  const nextDevices = { ...state.devices, [deviceId]: updatedDevice };
+  const nextDevices = deduplicateDevicesByFingerprint({
+    ...state.devices,
+    [canonicalId]: updatedDevice,
+  });
   const nextState: HolidayAppState = {
     ...state,
     devices: nextDevices,
     totalQrScans: computeTotalScans(nextDevices),
-    updatedAt: Date.now(),
+    updatedAt: nowMs,
   };
 
   saveLocalCache(nextState);
